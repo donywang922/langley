@@ -1,0 +1,26 @@
+using UdonSharp;
+using UnityEngine;
+
+namespace Langley
+{
+    [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
+    public class RoomLightSwitch : UdonSharpBehaviour
+    {
+        public Transform rocker;
+        public Renderer[] surfaces;
+        public Material[] lit;
+        public Material[] dark;
+        public ReflectionProbe roomProbe;
+        public float litReflection;
+        private bool lightsOff;
+
+        public override void Interact()
+        {
+            lightsOff = !lightsOff;
+            rocker.localRotation = Quaternion.Euler(lightsOff ? -8f : 8f, 0f, 0f);
+            roomProbe.intensity = lightsOff ? 0f : litReflection;
+            for (int i = 0; i < surfaces.Length; i++)
+                surfaces[i].sharedMaterial = lightsOff ? dark[i] : lit[i];
+        }
+    }
+}
