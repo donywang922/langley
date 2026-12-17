@@ -10,8 +10,8 @@ namespace Langley
         public Renderer[] surfaces;
         public Material[] lit;
         public Material[] dark;
-        public ReflectionProbe roomProbe;
-        public float litReflection;
+        public ReflectionProbe roomProbe, deskProbe;
+        public float litReflection, deskReflection;
         private bool lightsOff;
 
         public override void Interact()
@@ -19,6 +19,7 @@ namespace Langley
             lightsOff = !lightsOff;
             rocker.localRotation = Quaternion.Euler(lightsOff ? -8f : 8f, 0f, 0f);
             roomProbe.intensity = lightsOff ? 0f : litReflection;
+            if (deskProbe) deskProbe.intensity = lightsOff ? 0f : deskReflection;
             for (int i = 0; i < surfaces.Length; i++)
                 surfaces[i].sharedMaterial = lightsOff ? dark[i] : lit[i];
         }

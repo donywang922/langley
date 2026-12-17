@@ -26,12 +26,18 @@ namespace Langley.Editor
         }
 
         internal static bool ProbeProp(string name) =>
-            System.Array.IndexOf(Props, name) >= 0 && name != "Sakura";
+            name.StartsWith("P_") || (System.Array.IndexOf(Props, name) >= 0 && name != "Sakura");
 
         static readonly string[] Props = {
             "VG279Q3A", "VG279Q3AScreen", "SA240Y", "SA240YScreen", "Strix", "Huntsman",
             "Sakura", "DeathAdder", "Intuos", "SlimBlade", "MiniLab", "G432", "GameSir"
         };
+
+        public static void FurnishRoom()
+        {
+            PrepareDesk();
+            BakeAndMeasure();
+        }
 
         public static void PrepareDesk()
         {
@@ -44,6 +50,18 @@ namespace Langley.Editor
                 AssetDatabase.CreateAsset(asset, path);
                 AssetDatabase.SaveAssets();
                 UdonSharp.Compiler.UdonSharpCompilerV1.CompileSync();
+            }
+            foreach (var file in System.IO.Directory.GetFiles(Root + "/Textures", "P_*.png"))
+            {
+                var name = System.IO.Path.GetFileNameWithoutExtension(file);
+                var texture = AssetDatabase.LoadAssetAtPath<Texture2D>($"{Root}/Textures/{name}.png");
+                var mat = MakeMaterial(name, .21f, name);
+                if (!texture) throw new System.InvalidOperationException("Missing prop texture " + name);
+                mat.mainTexture = texture;
+                if (name == "P_Graphite") mat.color = new Color(.1f,.1f,.11f);
+                if (name == "P_Glass") mat.color = new Color(.16f,.17f,.2f);
+                if (name == "P_Ivory") mat.color = new Color(.9f,.89f,.86f);
+                EditorUtility.SetDirty(mat);
             }
             foreach (string name in Props)
             {

@@ -210,7 +210,19 @@ class Geometry:
         obj = bpy.data.objects.new(name, mesh)
         bpy.context.collection.objects.link(obj)
         obj.location = origin
+        hard_surface(obj)
         return obj
+
+
+def hard_surface(obj):
+    # Split changes of profile, then weight the remaining shallow bevels by area.
+    mesh = obj.data
+    if not any(p.use_smooth for p in mesh.polygons):
+        return
+    mesh.set_sharp_from_angle(angle=radians(35))
+    mod = obj.modifiers.new('Planar faces', 'WEIGHTED_NORMAL')
+    mod.keep_sharp = True
+    mod.weight = 75
 
 
 def block(name, mat, *args, **kwargs):
@@ -418,6 +430,145 @@ def carpet_floor(floor_mat):
     return obj
 
 
+ENTRIES = ((.175, 1.545, 2.035), (2.205, 3.115, 2.035))
+
+
+def door_leaf(mesh, left, right, height, closet, hinge_right):
+    # IMG_8346/8349/8352/8354. Recess, hardware and reveals estimated from photos.
+    y = LENGTH - .003
+    stile = .118 if closet else .139
+    rings = [(0, 0, 0, .038), (0, 0, 0, .002), (.002, .002, .002, 0),
+             (stile, .176, .141, 0), (stile+.011, .187, .152, .011)]
+    vertices, faces = [], [(3, 2, 1, 0)]
+    for side, bottom, top, depth in rings:
+        n = len(vertices)
+        x0, x1 = left+side, right-side
+        z0, z1 = .010+bottom, height-.004-top
+        vertices.extend(((x0, y+depth, z0), (x1, y+depth, z0),
+                         (x1, y+depth, z1), (x0, y+depth, z1)))
+        if n:
+            for i in range(4):
+                a, b = n+i, n+(i+1)%4
+                faces.append((a-4, b-4, b, a))
+    faces.append((n, n+1, n+2, n+3))
+    mesh.add(vertices, faces, vertices, WHITE)
+
+    sign = 1 if hinge_right else -1
+    hinge = right+.001 if hinge_right else left-.001
+    for h in (.21, .97, 1.76):
+        mesh.vertical(hinge, y-.005, [(.005, h-.05), (.006, h-.048),
+                                     (.006, h+.048), (.005, h+.05)], BLIND, 10)
+
+    # Build the escutcheon and spindle normal to the door in local XY, then turn upright.
+    x, h = (left+.066 if hinge_right else right-.066), .875
+    start = len(mesh.vertices)
+    # The neutral bright tile supplies chrome reflectance in Unity's DoorFinish.
+    mesh.round_box(0, 0, .066, .066, .003, [(0, 0), (0, .008), (.0015, .010)], BLIND)
+    for dz in (-.022, .022):
+        mesh.vertical(0, dz, [(.004, .010), (.003, .012)], METAL, 10)
+        mesh.box(0, dz, .0122, .004, .0009, .0006, DARK, rotate=28)
+    mesh.vertical(0, 0, [(.015, .010), (.015, .015), (.011, .017), (.011, .055)], BLIND)
+    mesh.round_box(.052*sign, 0, .128, .014, .003,
+                   [(.001, .051), (0, .052), (0, .069), (.001, .070)], BLIND)
+    mesh.vertices[start:] = [(x+u, y-w, h+v) for u, v, w in mesh.vertices[start:]]
+
+
+def entry_doors(atlas):
+    for a, b, z in ENTRIES:
+        closet = a < 1
+        casing, door = Geometry(), Geometry()
+        for x, sign in ((a, -1), (b, 1)):
+            outer = min(WIDTH, x+.0635*sign)
+            casing.box((outer+x)/2, LENGTH-.010, z/2, abs(outer-x), .020, z)
+            casing.box(x-.005*sign, LENGTH+.026, z/2, .010, .074, z)
+        start, end = max(0, a-.080), min(WIDTH, b+.080)
+        casing.box((start+end)/2, LENGTH-.012, z+.05715, end-start, .024, .1143)
+        casing.box((a+b)/2, LENGTH+.026, z-.005, b-a-.020, .074, .010)
+        # Overlap the solid wall and extend below the carpet. The reveals should
+        # see a dark door stop at all angles, including beneath the threshold.
+        casing.box((a+b)/2, LENGTH+.050, z/2, b-a+.040, .020, z+.040, DARK)
+        casing.box((a+b)/2, LENGTH+.019, -.006, b-a, .054, .015, DARK)
+        casing.object('ClosetCasing' if closet else 'EntryCasing', atlas)
+        mid = (a+b)/2
+        if closet:
+            door_leaf(door, a+.013, mid-.002, z-.010, True, False)
+        door_leaf(door, mid+.002 if closet else a+.013, b-.013, z-.010, closet, True)
+        door.object('ClosetDoors' if closet else 'EntryDoor', atlas)
+
+
+def update_doors():
+    path = SOURCE / '房间.blend'
+    bpy.ops.wm.open_mainfile(filepath=str(path))
+    scene = bpy.data.scenes['Room']
+    bpy.context.window.scene = scene
+    original = {k: scene.objects[k] for k in ('ClosetDoors', 'EntryDoor', 'ClosetCasing', 'EntryCasing')}
+    for name, obj in original.items():
+        obj.name = name + '_previous'
+    entry_doors(original['EntryDoor'].data.materials[0])
+    bpy.context.view_layer.update()
+    for name, obj in original.items():
+        new = scene.objects[name]
+        new.data.transform(obj.matrix_world.inverted() @ new.matrix_world)
+        old = obj.data
+        obj.data = new.data
+        bpy.data.objects.remove(new, do_unlink=True)
+        if old.users == 0:
+            bpy.data.meshes.remove(old)
+        obj.name = obj.data.name = name
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=str(path), compress=True)
+    export_all({'房间': 'Room'})
+
+
+def wall_controls(atlas):
+    # IMG_8350/51 proportions, dimensions estimated in metres. Local Z points into the room.
+    for switch, x, z in ((True, 2.04, 1.16), (False, 1.86, .294)):
+        panel = Geometry()
+        # Keep small corner radii through the broad bevel.
+        for w, h, base, top, tile in [
+            (.074, .119, 0, .002, WHITE),
+            (.0335, .067, .006, .007, DARK),
+            (.032, .0655, .007, .009, BLIND)]:
+            panel.round_box(0, 0, w, h, .002, [(0, base), (.0006, top)], tile)
+        bevel = Geometry().round_box(0, 0, .0728, .1178, .0014, [(0, .002), (0, .006)], WHITE)
+        bevel.vertices[16:] = [(u*.83, v*.895, d) for u,v,d in bevel.vertices[16:]]
+        panel.add(bevel.vertices, bevel.faces, bevel.vertices, WHITE)
+        for v in (-.0476, .0476):
+            panel.vertical(0,v,[(.0034,.006),(.003,.0068),(.0021,.0072)],METAL,12)
+            panel.box(0,v,.0073,.00065,.0056,.0003,DARK,rotate=5)
+        if switch:
+            panel.round_box(0,0,.028,.061,.0016,[(0,.009),(0,.0094)],DARK)
+            key = Geometry().round_box(0,0,.026,.059,.0014,[(0,-.005),(0,.004),(.0008,.005)],BLIND)
+            key.vertices = [(x+u,LENGTH-.0095-d,z+v) for u,v,d in key.vertices]
+            key.object('SwitchRocker',atlas)
+        else:
+            for v in (-.0185,.0185):
+                for u,h in ((-.00635,.008),(.00635,.0066)):
+                    panel.box(u,v+.004,.0093,.002,.0001+h,.00065,DARK)
+                panel.vertical(0,v-.007,[(.00255,.009),(.00255,.0096)],DARK,12)
+                panel.box(0,v-.0084,.0093,.0051,.0028,.0006,DARK)
+        panel.vertices = [(x+u,LENGTH-d,z+v) for u,v,d in panel.vertices]
+        panel.object('LightSwitch' if switch else 'WallOutlet',atlas)
+
+
+def duvet_button(atlas):
+    # Top headboard rail. A folded corner and contrasting cuff identify the blanket.
+    key = Geometry()
+    key.round_box(0,0,.068,.056,.009,[(0,0),(0,.005),(.002,.007)],WHITE)
+    key.round_box(0,0,.061,.049,.007,[(0,.007),(0,.008)],DARK)
+    key.round_box(0,0,.058,.046,.006,[(0,.008),(0,.010),(.0015,.0115)],10)
+    key.round_box(0,.010,.032,.006,.0015,[(0,.0115),(.0003,.012)],PRINTED)
+    for u in (-.011,0,.011):
+        for v in (.0015,-.0085):
+            if u > 0 and v < 0:
+                continue
+            key.round_box(u,v,.010,.009,.001,[(0,.0115),(.0003,.012)],PRINTED)
+    fold = [(.006,-.0125,.012),(.0155,-.004,.012),(.006,-.004,.0125)]
+    key.add(fold,[(0,1,2)],fold,9)
+    key.vertices = [(2.74-u,.0995+d,.88+v) for u,v,d in key.vertices]
+    key.object('DuvetButton',atlas)
+
+
 def room(atlas):
     wall = material('Wall', 'ceccc7', 'Wall')
     floor = material('Carpet', '99958b', 'Carpet')
@@ -443,7 +594,7 @@ def room(atlas):
     block('WindowApron', atlas, WINDOW_APRON_PROJECTION/2,(y1+y2)/2,z1-.030,WINDOW_APRON_PROJECTION,y2-y1+.07,.06)
     window_backdrop()
 
-    entries = ((.175,1.545,2.035), (2.205,3.115,2.035))
+    entries = ENTRIES
     top = Geometry()
     for a,b,c in [(0,entries[0][0],0),(entries[0][1],entries[1][0],0),(entries[1][1],WIDTH,0),
                   (entries[0][0],entries[0][1],entries[0][2]),(entries[1][0],entries[1][1],entries[1][2])]:
@@ -456,46 +607,11 @@ def room(atlas):
         skirting.box((a+b)/2,LENGTH-.008,.046,b-a,.016,.092)
     skirting.object('Baseboards', atlas)
 
-    for a,b,z in entries:
-        closet = a < 1
-        casing = Geometry()
-        for x in (a-.03175, b+.03175):
-            left,right = max(0,x-.03175),min(WIDTH,x+.03175)
-            casing.box((left+right)/2,LENGTH-.008,z/2,right-left,.016,z)
-        start,end = max(0,a-.080),min(WIDTH,b+.080)
-        casing.box((start+end)/2,LENGTH-.008,z+.05715,end-start,.016,.1143)
-        casing.object('ClosetCasing' if closet else 'EntryCasing', atlas)
-        leaves = ((a,(a+b)/2,False),((a+b)/2,b,True)) if closet else ((a,b,True),)
-        door = Geometry()
-        for left,right,hinge_at_right in leaves:
-            center = (left+right)/2
-            width = right - left - .007
-            door.box(center,LENGTH+.012,z/2,width,.038,z-.017)
-            stile = .118 if closet else .132
-            inner = width - 2*stile
-            for xx in (center-width/2+stile/2, center+width/2-stile/2):
-                door.box(xx,LENGTH-.010,z/2,stile,.008,z-.017)
-            door.box(center,LENGTH-.010,.089,inner,.008,.161)
-            door.box(center,LENGTH-.010,z-.062,inner,.008,.107)
-            hinge_x = right-.016 if hinge_at_right else left+.016
-            handle_x = left+.085 if hinge_at_right else right-.085
-            for h in (.24,1.08,1.79):
-                door.vertical(hinge_x,LENGTH-.013,[(.0045,h-.027),(.0045,h+.027)],METAL,8)
-            door.box(handle_x,LENGTH-.017,.984,.049,.007,.049,STEEL)
-            door.box(handle_x,LENGTH-.036,.984,.014,.040,.014,METAL)
-            sign = 1 if hinge_at_right else -1
-            door.box(handle_x+.041*sign,LENGTH-.057,.984,.086,.017,.014,STEEL)
-        door.object('ClosetDoors' if closet else 'EntryDoor', atlas)
+    entry_doors(atlas)
 
     block('EntryMat', mat, 2.66,3.406,.007,.72,.36,.014,None)
-    plate = Geometry().box(2.04,LENGTH-.006,1.16,.075,.012,.12)
-    plate.object('LightSwitch', atlas)
-    block('SwitchRocker', atlas, 2.04,LENGTH-.015,1.162,.025,.008,.047,BLIND)
-    outlet = Geometry().box(1.86,LENGTH-.006,.294,.075,.012,.12)
-    for z in (.278,.311):
-        for x in (1.856,1.864):
-            outlet.box(x,LENGTH-.013,z,.002,.002,.008,METAL)
-    outlet.object('WallOutlet', atlas)
+    wall_controls(atlas)
+
 
     x,y = 1.54,1.79
     Geometry().vertical(x,y,[(.151,HEIGHT-.025),(.151,HEIGHT),(.140,HEIGHT+.002)],WHITE,32).object('LampMount',atlas)
@@ -677,6 +793,7 @@ def cabinet(atlas):
 
 
 def bed(atlas):
+    duvet_button(atlas)
     x,y = 2.317,1.096
     pine = material('BedPine', 'c6a26d', 'BedPine', .69)
     cloth = material('BedSheet', 'd3d1c9', 'BedSheet', .94)
@@ -874,11 +991,14 @@ if __name__ == '__main__':
     options.add_argument('--refresh-textures', action='store_true', help='Update the supplied surfaces and packed images')
     options.add_argument('--simulate-bed', action='store_true', help='Bake and export the rectangular bed sheet')
     options.add_argument('--update-contacts', action='store_true', help='Update plush carpet dimples, smooth desk legs, and bed sheet')
+    options.add_argument('--update-doors', action='store_true', help='Rebuild the entry and closet in Room only')
     args = parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [])
     if args.refresh_textures:
         refresh_textures()
     elif args.simulate_bed:
         rebuild_bed_sheet()
+    elif args.update_doors:
+        update_doors()
     elif args.update_contacts:
         update_floor_and_legs()
     else:

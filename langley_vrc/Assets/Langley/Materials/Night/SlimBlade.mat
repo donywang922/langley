@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: SlimBlade
-  m_Shader: {fileID: 4800000, guid: 825b7e99e5920db42bd6ab8c9625d1b5, type: 3}
+  m_Shader: {fileID: 4800000, guid: f20ff87c9fbf3c840949b6303f81c493, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -27,6 +27,10 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _Field:
+        m_Texture: {fileID: 11700000, guid: 9333994914a2f734bba468bf3e07f097, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _MainTex:
         m_Texture: {fileID: 2800000, guid: 21bf94ea906b32744b34f178ed962281, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -36,10 +40,14 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
-    m_Floats: []
+    m_Floats:
+    - _Cull: 2
+    - _Gloss: 0.73
+    - _Keyboard: 0
+    - _Night: 1
     m_Colors:
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 0}
     - _NightST: {r: 1, g: 1, b: 0, a: 0}
-    - _Probe: {r: 0.009103444, g: 0.008439868, b: 0.00651194, a: 1}
+    - _Probe: {r: 0.005, g: 0.005, b: 0.005, a: 1}
   m_BuildTextureStacks: []

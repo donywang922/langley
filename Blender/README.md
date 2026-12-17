@@ -9,7 +9,7 @@
 | `电脑桌.blend` | LAGKAPTEN / ADILS 电脑桌、左缘齐平的木纹增高架和三只白色支脚 |
 | `缝纫桌.blend` | 贴住窗台下沿的拼接松木台面和向中间收的四条 OLOV 桌腿 |
 | `柜子.blend` | 柜身直接落地的白色 HELMER 六抽柜 |
-| `床.blend` | TARVA 松木床架、排骨架、床垫和浅灰细格床单 |
+| `床.blend` | TARVA 松木床架、床头整理被子按键、排骨架、床垫和浅灰细格床单 |
 
 平面按尺寸图的厘米标注搭建，点云墙面间距支持该尺度。天花板高度约 2.48 m。窗洞上下缘、台面高度和灯具中心位置为点云与照片估算，窗台深度、帘片宽度和家具外廓来自实物资料。灯光以 `IMG_8182`、`IMG_8183`、`IMG_8185` 的室内亮灯照片为参考，窗边补光和灯罩色温可在 Unity 场景的 `Baked Lighting` 下单独调节。
 
@@ -28,6 +28,14 @@ blender --background --python-exit-code 5 --python Blender/build_room.py
 4. 用 **Langley → Measure Windows Scene Bundle** 生成本地 Windows 场景包，在 Console 读取实际压缩字节数。项目预算为 20,000,000 字节。每次调整模型、灯光或资源时，用同一构建目标复测。
 5. 用 **Langley → Capture Baked Room Preview** 从出生点以相同视角截取烘焙画面，便于和实拍或上一轮对照。输出路径为 `.work/room-lighting.jpg`。
 
+房门和衣柜门的门洞沿用平面图。门芯斜边、门挡、合页和方形底座把手按 IMG_8346、8349、8352、8354 估算，把手中心距地约 87.5 cm。两道门套内部都有延伸到地毯下的遮光背板。单独更新这四个网格可在导出命令后加 `-- --update-doors`，会保留原物体和枢轴并导出 Room.fbx。日间 DoorFinish 复用 JoineryAtlas，另用 4×4 遮罩区分漆面与五金。烘焙后检查 `.work/entry-wall-on.jpg`、`entry-wall-off.jpg`、`closet-grips-on.jpg` 和 `threshold-on.jpg`。
+
+## 硬表面与交互面板
+
+硬表面用 35° 分隔锐边，再按面积加权法线。圆管侧面保留平滑，床单与地毯保留原有软表面法线。两张桌腿共用 JoineryAtlas 的白漆格。缝纫机、万用表等设备的法线在 `export_desk.py` 导出时处理。
+
+墙面开关与双联插座按 IMG_8350、8351 估算为 74 × 119 mm，翘板为 26 × 59 mm，待实测。床头上横板的 `DuvetButton` 为虚拟交互件，宽 68 mm、高 56 mm。Unity 烘焙时用实体网格的包围盒更新开关和被子交互范围，翘板另留转动空间。重烘焙后可在 `.work/` 下查看 `switch-on.jpg`、`outlet-on.jpg` 和 `duvet-button-on.jpg`。
+
 ## 家具贴图来源
 
 `参考图片/17_材质贴图参考/` 中的四张木纹和打印纹理分别用于床架指接木、增高架板、缝纫台和白色支脚。运行下列命令重新生成家具图集及表面贴图，并更新 `.blend` 中打包的贴图，随后在 Unity 中重烘焙。
@@ -37,6 +45,10 @@ blender --background --python-exit-code 5 --python Blender/build_room.py -- --re
 ```
 
 床单使用 `参考图片/17_材质贴图参考/Gemini_Generated_Image_gfwm6xgfwm6xgfwm.jpeg`，按实拍旋转 45° 提取无接缝 2×2 格纹单元（512²，实物单格周期约 4 cm）并校色至柔和米白灰格。地毯底色与法线来自 `参考图片/16_房间细节/地毯俯拍.jpg`，去除大范围明暗后平铺。床单叠加细织纹法线（`BedSheetNormal.png`）与无缝棉布褶皱细节法线（`BedSheetCreaseNormal.png`，512²），墙面使用低强度法线贴图。
+
+## 床上被子
+
+床垫上的细格床单留在 `床.blend` 中。可抓取的灰被子由 Unity 的 [DuvetSetup](../langley_vrc/Assets/Langley/Editor/DuvetSetup.cs) 单独生成，使用一个动态网格和一个双面布料材质。平铺约 1.67 × 1.92 m，蓬松处厚约 6.8 cm，按床垫比例和折层效果估算，待实测。IMG_8185 和 IMG_8378 中的堆放位置不同，收拢时采用 IMG_8186 中靠电脑桌的一侧。灰格正面、蓝灰条纹里衬和翻边按照片近似还原。操作和验证方法见[技术计划](../技术计划.md#三床上灰色被子)。
 
 ## 床单布料模拟
 
@@ -60,19 +72,54 @@ blender --background --python-exit-code 5 --python Blender/stitch_window.py -- "
 
 ## 电脑桌与顶灯试摆
 
-运行下列命令单独导出桌面设备，然后按上文在 Unity 中执行 **Bake Room Lighting** 和 **Measure Windows Scene Bundle**。桌面坐标在 [export_desk.py](export_desk.py) 中，脚本只读取单件源文件，输出 `DeskDevices.fbx` 和配套贴图。显示器的屏幕和机身各用独立网格及一个材质。主机单面板在导出时补背面。鼠标署名见 [DeathAdder V3](房间设备/DeathAdderV3/README.md)。
+下列命令会同时导出桌面和房间设备。首次导出前请先按下节生成打印件和相机网格。桌面坐标在 [export_desk.py](export_desk.py) 中，脚本只读取单件源文件，输出 `DeskDevices.fbx` 和配套贴图。显示器的屏幕和机身各用独立网格及一个材质。主机单面板在导出时补背面。鼠标署名见 [DeathAdder V3](房间设备/DeathAdderV3/README.md)。
 
 ```powershell
 blender --background --python-exit-code 5 --python Blender/export_desk.py
 ```
 
-- 参考 `IMG_8185、8379、8340–8342、8385、8276、8330–8337`，与 `main.ply` 中桌面及双屏轮廓交叉核对。桌面高 0.730 m，架面高 0.829 m。从座位看左边是 ASUS VG279Q3A，右边是用户确认的 Acer SA240Y。双屏暂时熄屏。外设位置、双屏偏角、手柄外形和线缆走向按照片估计。
-- 主机前方为 G7 SE 简模。键鼠和耳机在架前，数位板、轨迹球和 MiniLab 3 在架下，MIDI 键盘前端搭在玻璃垫后缘。桌面外设暂用于摆位与光照检查，尚未接入外设交互。
-- 房门边的顶灯开关触发本地切换，默认开灯。关灯以 `IMG_8191–8196` 为参考，手柄灯和反光按用户确认的近白色校正。主机后方的微弱暖色光源位置、亮度为估计。窗外夜景保留，夜间用独立烘焙的漫反射贴图及小物件探针采样值。玩家仍使用开灯时的全局探针。
+- 参考 `IMG_8185、8379、8340–8342、8385、8276、8330–8337`，与 `main.ply` 中桌面及双屏轮廓交叉核对。桌面高 0.730 m，架面高 0.829 m。从座位看左边是 ASUS VG279Q3A，右边是用户确认的 Acer SA240Y。主屏默认关闭，副屏保持熄屏。外设位置、双屏偏角、手柄外形和线缆走向按照片估计。
+- 主机前方为 G7 SE 和随附线缆。键鼠和耳机在架前，数位板、轨迹球和 MiniLab 3 在架下，MIDI 键盘前端搭在玻璃垫后缘。[desk_parts.py](desk_parts.py) 按连通片拆分 25 键、打击垫、笔和球。各部件沿用原网格 UV 和材质，活动部件关闭静态合批。Unity 在烘焙完成时由 [WorkstationSetup](../langley_vrc/Assets/Langley/Editor/WorkstationSetup.cs) 重新绑定拾取、灯光、主屏与按键事件。操作与测试见[技术计划](../技术计划.md#二电脑桌工作区)。
+- 房门边的顶灯开关触发本地切换，默认开灯。关灯以 `IMG_8191–8196` 为参考，手柄灯和反光按用户确认的近白色校正。主机后方的微弱暖色光源位置、亮度为估计。窗外夜景保留，夜间用独立烘焙的漫反射贴图及小物件探针采样值。玩家仍使用开灯时的全局探针。电脑桌另设 134 个光照探针和 128 像素盒投影反射探针。可移动外设夜间按当前位置和法线读取独立烘焙的六向辐照度体积。
+- [desk_shadows.py](desk_shadows.py) 从 7 个设备底部向上发射半球采样射线和朝向顶灯的射线，将两组遮挡结果写入 DeskVisibility.png 的红、绿通道。按实际外形生成的接触阴影跟随设备支点，抬起后淡出。主屏光照、灯具和窗面高光均为近似。设备移动时不会重算全屋光照。
+- 键盘背光参考 IMG_8275 和 8276。HuntsmanLED.png 红通道记录字符覆盖率，绿通道保留常亮白色指示灯。音量旋钮光圈由独立 UV 区域标识。
 - **Capture Baked Room Preview** 同时输出 `.work/desk-on.jpg`、`desk-off.jpg` 及同样后缀的 `peripherals`、`controller`、`room` 视角。批处理入口 `Langley.Editor.RoomWorkflow.VerifyDeskPreview` 可在重开场景后检查 Udon 引用并试切开关。
+
+## 补齐现有物件的试摆
+
+[export_props.py](export_props.py) 中的摆位用毫米，写入 FBX 前转为米。保留原有的 DeskDevices 根节点，新增物件以 P_ 开头。只读单件源文件，导出时处理头显绑带、笔记本上盖、桌夹间距、手柄指示灯和减面。替换了旧版手柄简模。九支马克笔已接入 QvPen，宜家灰盒连同盒内线轴固定在桌上。电脑桌主屏和六件外设已接入交互，其余缝纫物件仍为静态试摆。
+
+重建需要本机的参考照片、模型目录和与本仓库平级的 [vrc-wine-fox](https://github.com/donywang922/vrc-wine-fox) 仓库。使用 Blender 5.3 和 Unity 2022.3.22f1，先在项目根目录运行下面两行，再运行 Unity 批处理入口 Langley.Editor.RoomWorkflow.FurnishRoom。该入口生成材质、重导 FBX、烘焙两种灯光、截图并测量 Windows 包。重开项目后用 Langley.Editor.RoomWorkflow.VerifyDeskPreview 复核开关引用。开关灯截图存于 .work，新增 overview、sewing、worktop、floor、tower、shelf 六个视角。
+
+~~~powershell
+uv run --python 3.12 --with trimesh,fast-simplification,cadquery Blender/prepare_prints.py
+blender --background --factory-startup --python-exit-code 5 --python Blender/export_desk.py
+~~~
+
+| 区域 | 摆位依据与取舍 |
+| --- | --- |
+| 椅子与窗边 | IMG_8187、8379 和 main.ply。转椅中心约 (0.98, 0.99) m，缝纫机约 (0.16, 2.33) m。椅背毯、床上被枕尚无独立模型。路由器使用现有 RX27 Pro 外形，来源记录的型号与模型名不同。 |
+| 缝纫台 | IMG_8187、8226、8255、8259、8260。夹具固定在短边。两只线篮叠放，顶放梭芯盒。灰盒、线篮采用含线轴的版本，省去透明梭芯外壳。万用表与说明书叠放，马克笔盒放九支。角尺、针盘、剪刀、镊子及小工具具体落点为估计。 |
+| 桌下 | IMG_8187、8219、8220、8268、8270。Dell 上的便携屏和小键盘、笔记本底箱为按实拍补的简模，小鼠标借用重建鼠标。人台采用重建版，纸箱层数和角度按照片估算。红外灯和两把钳子没有可辨的固定位置，暂放右侧桌腿旁。 |
+| 电脑桌 | IMG_8334、8337、8340、8341、8385。保持双屏待机和架下三件收纳。卡尺按实拍露放，红盒仍在缝纫台。摄像头从 STEP 取外壳与面板，补简化镜头与三脚架。按交互计划移除 Touch Plus 左右手柄和头显架。Quest 3 直接放在键盘左侧的桌面上，朝向座位，底部与 0.730 m 桌面齐平。色卡颜色和酒狐位置均为估计。 |
+| 摆件照片 | IMG_8296–8297 是带电机的星见雅吃瓜立牌，IMG_8315–8316 为白色立体小人。根据外形修正索引中对调的两组编号。立牌从 Melonshu 的 [1031850](https://makerworld.com/zh/models/1031850) 分件装配并用 IMG_8296 投影着色，省略传动机构。模型源包注明禁止转发和二次上传，发布世界前须核实授权。其他打印件来源见[模型清单](../模型/模型清单.md)。 |
+
+酒狐由本机 vrc-wine-fox/Assets/酒狐合并.fbx 缩放、调整手臂并改为白色，衍生模型沿用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。原作者为完美冻结、星屑海螺、哥斯拉（映素团队）、白帆小喵、蓝玫瑰、墨染逝羽、Maks怜悯、浅陌菌、祸御神、羊毛、再来几斤小莫莫、Tex_offcial，改编者为 YWsuoyi。
+
+## 广纳 GN7100 马克笔
+
+[export_marker.py](export_marker.py) 按 Cap 顶点组拆分笔帽和笔身，并核对 Cap Posted 形态键。[GN.7100-36 商品规格](https://smart-me.com.ua/nabory-markerov/p2634247841-akrilovye-markery-guangna.html) 标注笔长 13.7 cm，按盖帽长度处理。源模型长 140 mm，Unity 拾取根节点等比缩放至 137/140。笔尖在局部 +Z，距握点约 54.6 mm。笔杆直径约 12 mm，笔帽及盒子尺寸沿用照片估算。
+
+移除旧的 40 mm 内垫。用 Blender 后台执行 [settle_markers.py](settle_markers.py) 可复算九支笔在 122.8 × 52.8 mm 内腔中的静止姿态。脚本放大十倍计算凸包碰撞，并用实际网格检查相交和底部间隙。控制台输出与 MarkerSetup.cs 中的 Rest 数组对应，按笔帽从左到右排列。物理模拟只确定初始及重生姿态，拿取和放下沿用 QvPen 的行为。
+
+GN7100 Markers 使用九个 QvPen 3.3.15 PenManager。按住使用键绘画，双击切换橡皮。MarkerPresentation 将拿起的笔帽移至笔尾，放下时盖回笔尖。笔留在松手位置，翻盖内侧显示该颜色的两个图标。上排回转箭头归位，保留已画笔迹。下排橡皮沿用 QvPen 的轻点撤回、按住约 0.31 秒擦除自己的笔迹、持续 2 秒清除该笔全部笔迹。收进盒子后隐藏按钮。
+
+LidInk.png 的彩色手绘笔触由 export_marker.py 生成。图标面板沿内翻盖的 56 mm 斜面排列，使用乘色着色器保留纸面亮暗，不带白底。盒子和宜家灰盒均不可拾取。
+
+Unity 批处理入口 Langley.Editor.RoomWorkflow.TestMarkers 使用 -batchmode，省略 -quit。测试进入 ClientSim，向九支笔依次发送拾取和使用事件，核对颜色、笔尖落点、笔帽、翻盖按钮和归位姿态。截图在 .work 下，包括 markers-box.jpg、markers-player.jpg、markers-write.jpg、markers-menu.jpg 和强制显示全部图标的 markers-lid.jpg。
 
 ## 渲染预算
 
-含桌面试摆共 45 个网格、149,376 个三角形（含地毯在床腿、桌腿与抽屉柜脚位处的局部毛簇压痕细分，以及 24 边连续柱面 UV 桌腿）。Unity 室内不透明结构使用 `Batching Static`，构件烘焙到方向性（`CombinedDirectional`）压缩光照贴图并启用直接光 AO，使床单、地毯与墙面法线及家具落脚阴影在烘焙光下生效。开关、插座、烟感和三个灯罩卡扣通过光照探针取样。大部分家具共用一张 1024² 贴图。床架木纹使用 1024×512，地毯底色/法线、床单底色与棉布褶皱细节法线各用 512²，床单细织纹法线、墙面和天花板的平铺贴图使用 256²，门垫使用 512×256。光照贴图单张尺寸上限 512²。 [Unity 静态合批](https://docs.unity3d.com/2022.3/Documentation/Manual/static-batching.html) · [Unity 光照烘焙](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Lightmapping.Bake.html)
+含设备试摆共 136 个房间和物件网格、375,137 个三角形（含地毯在床腿、桌腿与抽屉柜脚位处的局部毛簇压痕细分，以及 24 边连续柱面 UV 桌腿）。Unity 室内不透明结构使用 `Batching Static`，构件烘焙到方向性（`CombinedDirectional`）压缩光照贴图并启用直接光 AO，使床单、地毯与墙面法线及家具落脚阴影在烘焙光下生效。开关、插座、烟感、三个灯罩卡扣和设备通过光照探针取样。DeskDevices 中只有鼠标垫需要光照贴图 UV。大部分家具共用一张 1024² 贴图。床架木纹使用 1024×512，地毯底色/法线、床单底色与棉布褶皱细节法线各用 512²，床单细织纹法线、墙面和天花板的平铺贴图使用 256²，门垫使用 512×256。光照贴图单张尺寸上限 512²。 [Unity 静态合批](https://docs.unity3d.com/2022.3/Documentation/Manual/static-batching.html) · [Unity 光照烘焙](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Lightmapping.Bake.html)
 
-本轮本地 Windows 场景包为 12,680,247 字节（预算 20,000,000 字节）。室内不透明结构在构建时自动合批。26 个渲染器使用 3 张 512² 方向性光照贴图，关灯另存 3 张夜间颜色贴图。本轮尺寸用于本地构建比较，VRChat 发布包需在上传前单独测量。
+更新硬表面法线、开关插座与床头按键后，Windows 端 JoineryAtlas 和 BedPine 使用 DXT1 高质量压缩，保留原导入分辨率。本地 Windows 场景包为 19,536,927 字节（预算 20,000,000 字节）。室内不透明结构在构建时自动合批。26 个渲染器使用 3 张 512² 方向性光照贴图，关灯另存 3 张夜间颜色贴图。本轮尺寸用于本地构建比较，VRChat 发布包需在上传前单独测量。

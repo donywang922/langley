@@ -20,7 +20,7 @@ namespace Langley.Editor
 
         private static readonly HashSet<string> ProbeLit = new HashSet<string>
         {
-            "WallOutlet", "SmokeDetector", "LightSwitch", "LampClips", "SwitchRocker",
+            "DuvetButton", "WallOutlet", "SmokeDetector", "LightSwitch", "LampClips", "SwitchRocker",
         };
 
         public override uint GetVersion() => 11;
@@ -38,14 +38,14 @@ namespace Langley.Editor
             model.importLights = false;
             model.importAnimation = false;
             model.importBlendShapes = false;
-            model.generateSecondaryUV = true;
+            model.generateSecondaryUV = !assetPath.EndsWith("/DeskDevices.fbx", StringComparison.Ordinal);
             model.secondaryUVMarginMethod = ModelImporterSecondaryUVMarginMethod.Calculate;
             var filename = Path.GetFileNameWithoutExtension(assetPath);
-            model.secondaryUVMinLightmapResolution = filename == "ComputerDesk"
+            model.secondaryUVMinLightmapResolution = filename == "ComputerDesk" || filename == "SewingDesk"
                 ? 64
-                : (filename == "Blinds" ? 48 : (filename == "SewingDesk" || filename == "DrawerCabinet" ? 24 : 20));
+                : (filename == "Blinds" ? 48 : (filename == "DrawerCabinet" ? 24 : 20));
             model.secondaryUVMinObjectScale = 1;
-            model.meshCompression = ModelImporterMeshCompression.Low;
+            model.meshCompression = filename == "DeskDevices" ? ModelImporterMeshCompression.High : ModelImporterMeshCompression.Low;
             model.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
         }
 
@@ -62,7 +62,12 @@ namespace Langley.Editor
                 return;
 
             foreach (var filter in model.GetComponentsInChildren<MeshFilter>())
+            {
+                // Of the desk and room props only the glass mat receives a lightmap.
+                if (filter.name == "Sakura" && !filter.sharedMesh.HasVertexAttribute(VertexAttribute.TexCoord1))
+                    Unwrapping.GenerateSecondaryUVSet(filter.sharedMesh);
                 ConfigureStaticMesh(filter);
+            }
         }
 
         internal static void ConfigureStaticMesh(MeshFilter filter)
@@ -94,16 +99,16 @@ namespace Langley.Editor
                 probeLit = true;
                 renderer.scaleInLightmap = 0;
             }
+            if (RoomWorkflow.MovableDeskPart(filter.name)) flags = 0;
             GameObjectUtility.SetStaticEditorFlags(filter.gameObject, flags);
+            if (filter.name == "P_ThreadBin") filter.gameObject.isStatic = true;
             renderer.receiveGI = probeLit ? ReceiveGI.LightProbes : ReceiveGI.Lightmaps;
             if (filter.name == "DrawerCabinet")
                 renderer.scaleInLightmap = 2.2f;
             if (filter.name == "MonitorRiser")
                 renderer.scaleInLightmap = 4.0f;
-            if (filter.name == "ComputerDesk")
+            if (filter.name == "ComputerDesk" || filter.name == "SewingDesk")
                 renderer.scaleInLightmap = 5.5f;
-            if (filter.name == "SewingDesk")
-                renderer.scaleInLightmap = 1.6f;
             if (filter.name == "CarpetFloor")
                 renderer.scaleInLightmap = 2.0f;
             if (filter.name == "BedFrame")
@@ -125,6 +130,10 @@ namespace Langley.Editor
             var textureName = Path.GetFileNameWithoutExtension(assetPath);
             texture.maxTextureSize = textureName switch
             {
+                "P_BasketLower" or "P_BasketUpper" or "P_ManualEN" or "P_Melon" or "P_Square" or "P_MarkerBox" => 512,
+                "LidInk" => 1024,
+                "P_Marker" or "P_MarkerBlue" or "P_MarkerGold" or "P_MarkerCoral" => 512,
+                "P_Brother" or "P_Meter" or "P_F15" or "P_DressForm" or "P_Quest" or "GameSir" or "DeskVisibility" => 512,
                 "Sakura" or "Huntsman" or "HuntsmanLED" or "Strix" => 1024,
                 "VG279Q3A" or "SA240Y" or "MiniLab" or "Intuos" or "SlimBlade" or "DeathAdder" or "G432" => 512,
                 "JoineryAtlas" or "BedPine" or "WindowNight" => 1024,
@@ -133,8 +142,25 @@ namespace Langley.Editor
             };
             texture.textureCompression = TextureImporterCompression.CompressedHQ;
             texture.alphaSource = TextureImporterAlphaSource.None;
+            // Opaque furniture albedo needs no alpha channel. Keep full-resolution mipmaps.
+            if (textureName == "JoineryAtlas" || textureName == "BedPine")
+            {
+                var settings = texture.GetPlatformTextureSettings("Standalone");
+                settings.overridden = true;
+                settings.maxTextureSize = texture.maxTextureSize;
+                settings.format = TextureImporterFormat.DXT1;
+                settings.compressionQuality = 100;
+                texture.SetPlatformTextureSettings(settings);
+            }
             texture.mipmapEnabled = true;
             texture.anisoLevel = 8;
+            if (textureName.StartsWith("Display", StringComparison.Ordinal))
+            {
+                texture.maxTextureSize = 512;
+                texture.npotScale = TextureImporterNPOTScale.None;
+                texture.wrapMode = TextureWrapMode.Clamp;
+                return;
+            }
             if (textureName.EndsWith("Normal", StringComparison.Ordinal))
                 texture.textureType = TextureImporterType.NormalMap;
             if (textureName.EndsWith("Height", StringComparison.Ordinal))
@@ -464,7 +490,7 @@ namespace Langley.Editor
         private static void EnsureWindowReflection(Scene scene)
         {
             var lighting = scene.GetRootGameObjects().Single(obj => obj.name == "Baked Lighting");
-            if (lighting.GetComponentInChildren<ReflectionProbe>() != null)
+            if (lighting.transform.Find("Room Reflection"))
                 return;
 
             var probe = new GameObject("Room Reflection").AddComponent<ReflectionProbe>();
@@ -531,7 +557,8 @@ namespace Langley.Editor
         private static MeshRenderer[] ValidateSource(Scene scene)
         {
             var geometry = scene.GetRootGameObjects().Single(root => root.name == "Room Geometry");
-            var renderers = geometry.GetComponentsInChildren<MeshRenderer>();
+            var renderers = geometry.GetComponentsInChildren<MeshRenderer>()
+                .Concat(MarkerRenderers(scene)).ToArray();
             long triangles = 0;
             foreach (var renderer in renderers)
             {
@@ -539,7 +566,7 @@ namespace Langley.Editor
                 if (mesh.subMeshCount != 1 || renderer.sharedMaterials.Length != 1 ||
                     !AssetDatabase.GetAssetPath(renderer.sharedMaterial).StartsWith(MaterialFolder, StringComparison.Ordinal))
                     throw new InvalidOperationException($"Invalid mesh/material assignment on {renderer.name}");
-                if (!mesh.HasVertexAttribute(VertexAttribute.TexCoord1))
+                if (renderer.receiveGI == ReceiveGI.Lightmaps && !mesh.HasVertexAttribute(VertexAttribute.TexCoord1))
                     throw new InvalidOperationException($"Missing lightmap UVs on {renderer.name}");
                 triangles += mesh.GetIndexCount(0) / 3;
             }
@@ -554,17 +581,52 @@ namespace Langley.Editor
             return renderers;
         }
 
+        static void PrepareDoors(Transform geometry)
+        {
+            // Mirror build_room.py's 4x4 atlas. A point sample per tile keeps
+            // the chrome off the painted wood even at steep viewing angles.
+            var mat = MakeMaterial("DoorFinish", .35f, "JoineryAtlas");
+            var path = $"{Root}/Textures/DoorFinish.asset";
+            var mask = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (!mask)
+            {
+                mask = new Texture2D(4, 4, TextureFormat.RGBA32, false, true);
+                AssetDatabase.CreateAsset(mask, path);
+            }
+            mask.filterMode = FilterMode.Point;
+            mask.wrapMode = TextureWrapMode.Clamp;
+            for (int tile = 0; tile < 16; tile++)
+                mask.SetPixel(tile % 4, 3 - tile / 4, tile == 4 || tile == 7
+                    ? new Color(.79f, 0, 0, .92f) : new Color(0, 0, 0, .35f));
+            mask.Apply();
+            EditorUtility.SetDirty(mask);
+            mat.SetTexture("_MetallicGlossMap", mask);
+            mat.SetFloat("_GlossMapScale", 1);
+            mat.EnableKeyword("_METALLICGLOSSMAP");
+            EditorUtility.SetDirty(mat);
+            foreach (var name in new[] { "EntryDoor", "ClosetDoors" })
+            {
+                var renderer = FindMesh(geometry, name);
+                renderer.sharedMaterial = mat;
+                PrefabUtility.RecordPrefabInstancePropertyModifications(renderer);
+            }
+        }
+
         private static void Bake(Scene scene)
         {
             var geometry = scene.GetRootGameObjects().Single(root => root.name == "Room Geometry");
             EnsureDesk(geometry.transform);
+            EnsureMarkers(scene, geometry.transform);
             SyncModelPositions(geometry.transform);
+            PrepareDoors(geometry.transform);
+            var duvet = GameObject.Find(DuvetRoot);
+            if (duvet) FitDuvetButton(duvet, geometry.transform);
             var lightmapScales = new Dictionary<string, float>
             {
                 { "DrawerCabinet", 2.2f },
                 { "MonitorRiser", 4.0f },
                 { "ComputerDesk", 5.5f },
-                { "SewingDesk", 1.6f },
+                { "SewingDesk", 5.5f },
                 { "CarpetFloor", 2.0f },
                 { "BedFrame", 2.0f },
                 { "BedSheet", 2.0f },
@@ -594,6 +656,8 @@ namespace Langley.Editor
                 EditorUtility.SetDirty(diffuserMat);
             }
             var lightingRoot = scene.GetRootGameObjects().Single(obj => obj.name == "Baked Lighting").transform;
+            DeskProbes(lightingRoot);
+            PrepareMovingSurfaces(geometry.transform);
             var fixtureBounds = FindMesh(geometry.transform, "CeilingLamp").bounds;
             var ceilingDiffuser = lightingRoot.Find("Ceiling diffuser")?.GetComponent<Light>();
             if (ceilingDiffuser != null)
@@ -651,7 +715,9 @@ namespace Langley.Editor
                 GameObjectUtility.AreStaticEditorFlagsSet(renderer.gameObject, StaticEditorFlags.ContributeGI));
             if (maps.Length == 0 || valid != expected)
                 throw new InvalidOperationException($"Incomplete light bake: {valid}/{expected} eligible meshes.");
+            ProbeReadings("Day");
             BindSwitch(geometry.transform, lightingRoot, night);
+            BuildWorkstation(geometry.transform);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();

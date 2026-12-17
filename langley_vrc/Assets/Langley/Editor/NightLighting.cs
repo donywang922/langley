@@ -70,6 +70,7 @@ namespace Langley.Editor
                     if (!copies[i]) throw new IOException("Missing night lightmap " + dest);
                 }
 
+                CaptureDeskIrradiance();
                 var night = new List<NightSurface>();
                 foreach (var r in renderers)
                 {
@@ -109,18 +110,20 @@ namespace Langley.Editor
         {
             var r = s.renderer;
             var src = r.sharedMaterial;
-            string path = $"{NightFolder}/{r.name}.mat";
+            var key = r.name == "Mesh" && r.GetComponentInParent<MarkerPresentation>() ? "P_Pen" + r.transform.parent.parent.GetSiblingIndex() : r.name;
+            string path = $"{NightFolder}/{key}.mat";
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (!mat)
             {
                 mat = new Material(Shader.Find("Langley/NightRoom"));
                 AssetDatabase.CreateAsset(mat, path);
             }
+            if(DeskSurface(r.name)) SetDeskSurface(mat,r.name,true);
             mat.mainTexture = src.mainTexture;
             mat.mainTextureScale = src.mainTextureScale;
             mat.mainTextureOffset = src.mainTextureOffset;
             mat.color = src.color;
-            mat.SetTexture("_NightMap", s.map);
+            if(!DeskSurface(r.name)) mat.SetTexture("_NightMap", s.map);
             mat.SetVector("_Probe", s.probe);
             if (s.map)
             {
@@ -148,13 +151,20 @@ namespace Langley.Editor
             {
                 button = new GameObject("Ceiling switch").transform;
                 button.SetParent(lights,false);
-                button.gameObject.AddComponent<BoxCollider>().size = new Vector3(.092f,.04f,.14f);
+                button.gameObject.AddComponent<BoxCollider>();
             }
-            button.position = plate.bounds.center + Vector3.back * .012f;
+            var hit = plate.bounds;
+            hit.Encapsulate(FindMesh(geometry, "SwitchRocker").bounds);
+            button.position = hit.center;
+            var box = button.GetComponent<BoxCollider>();
+            box.size = hit.size + Vector3.forward * .009f; // clearance for the rocking paddle
+            EditorUtility.SetDirty(box);
             var control = button.GetComponent<RoomLightSwitch>();
             if (!control) control = button.gameObject.AddUdonSharpComponent<RoomLightSwitch>();
             control.rocker = FindMesh(geometry, "SwitchRocker").transform;
-            control.roomProbe = lights.GetComponentInChildren<ReflectionProbe>();
+            control.roomProbe = lights.Find("Room Reflection").GetComponent<ReflectionProbe>();
+            control.deskProbe = lights.Find("Desk Reflection").GetComponent<ReflectionProbe>();
+            control.deskReflection = control.deskProbe.intensity;
             control.litReflection = control.roomProbe.intensity;
             control.surfaces = night.Select(s => s.renderer).ToArray();
             control.lit = night.Select(s => s.renderer.sharedMaterial).ToArray();
@@ -191,6 +201,18 @@ namespace Langley.Editor
             Debug.Log($"Verified {surfaces.Length} Udon renderer bindings and both lighting states.");
         }
 
+        public static void InspectEntry()
+        {
+            var scene=OpenOrCreateRoom();
+            var view=new GameObject("Inspection").AddComponent<Camera>();
+            try {
+                CompareDeskLighting(view,scene.GetRootGameObjects().Single(g=>g.name=="Room Geometry").transform);
+                SaveDuvetSurface(GameObject.Find(DuvetRoot),"quilt-editor");
+                CaptureView(view,new Vector3(1.968f,1.69f,1.22f),new Vector3(2.03f,.622f,1.12f),78,"quilt-editor.jpg");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(view.gameObject); }
+        }
+
         static void CompareDeskLighting(Camera view, Transform geometry)
         {
             var control = geometry.gameObject.scene.GetRootGameObjects().Single(o => o.name == "Baked Lighting")
@@ -198,6 +220,19 @@ namespace Langley.Editor
             if (!control) return;
             void Views(string state)
             {
+                CaptureView(view,new Vector3(2.01f,1.19f,3.39f),new Vector3(2.04f,1.16f,3.63f),39,$"switch-{state}.jpg");
+                CaptureView(view,new Vector3(1.93f,.35f,3.39f),new Vector3(1.86f,.294f,3.63f),39,$"outlet-{state}.jpg");
+                CaptureView(view,new Vector3(2.67f,.94f,.29f),new Vector3(2.74f,.88f,.105f),33,$"duvet-button-{state}.jpg");
+                CaptureView(view,new Vector3(1.59f,1.39f,1.29f),new Vector3(1.59f,1.13f,3.64f),60,$"entry-wall-{state}.jpg");
+                CaptureView(view,new Vector3(1.96f,1.52f,1.91f),new Vector3(2.60f,1.03f,3.64f),69,$"entry-{state}.jpg");
+                CaptureView(view,new Vector3(1.03f,1.17f,2.81f),new Vector3(.856f,.945f,3.64f),35,$"closet-grips-{state}.jpg");
+                CaptureView(view,new Vector3(2.14f,.43f,2.85f),new Vector3(2.62f,.115f,3.64f),52,$"threshold-{state}.jpg");
+                CaptureView(view,new Vector3(1.44f,1.36f,2.33f),new Vector3(.2f,.64f,2.03f),68f,$"sewing-{state}.jpg");
+                CaptureView(view,new Vector3(1.13f,1.44f,2.09f),new Vector3(.2f,.85f,2.08f),60f,$"worktop-{state}.jpg");
+                CaptureView(view,new Vector3(1.37f,.63f,2.2f),new Vector3(.23f,.25f,2.12f),52f,$"floor-{state}.jpg");
+                CaptureView(view,new Vector3(2.45f,1.52f,2.94f),new Vector3(.74f,.81f,1.16f),68f,$"overview-{state}.jpg");
+                CaptureView(view,new Vector3(.37f,1.43f,.74f),new Vector3(.158f,1.24f,.315f),32f,$"tower-{state}.jpg");
+                CaptureView(view,new Vector3(1.28f,1.057f,.65f),new Vector3(1.254f,.837f,.24f),37f,$"shelf-{state}.jpg");
                 CaptureView(view,new Vector3(.87f,1.38f,1.61f),new Vector3(.733f,.932f,.265f),51f,$"desk-{state}.jpg");
                 CaptureView(view,new Vector3(.932f,.943f,1.056f),new Vector3(.807f,.762f,.375f),38f,$"peripherals-{state}.jpg");
                 CaptureView(view,new Vector3(2.09f,1.51f,2.62f),new Vector3(.45f,1.09f,.91f),66f,$"room-{state}.jpg");

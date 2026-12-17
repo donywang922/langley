@@ -32,7 +32,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _NightMap:
-        m_Texture: {fileID: 2800000, guid: b376010869cda8d4c87b7ede277e0689, type: 3}
+        m_Texture: {fileID: 2800000, guid: 9858479e4431bc242b1207532ae35ff2, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
