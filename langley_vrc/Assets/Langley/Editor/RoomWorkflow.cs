@@ -9,6 +9,7 @@ using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using VRC.Core;
 using VRC.SDK3.Components;
+using VRC.Udon;
 
 namespace Langley.Editor
 {
@@ -38,14 +39,16 @@ namespace Langley.Editor
             model.importLights = false;
             model.importAnimation = false;
             model.importBlendShapes = false;
-            model.generateSecondaryUV = !assetPath.EndsWith("/DeskDevices.fbx", StringComparison.Ordinal);
+            model.generateSecondaryUV = !assetPath.EndsWith("/DeskDevices.fbx", StringComparison.Ordinal) &&
+                !assetPath.EndsWith("/PhoneStand.fbx", StringComparison.Ordinal) &&
+                !assetPath.EndsWith("/YoYo.fbx", StringComparison.Ordinal);
             model.secondaryUVMarginMethod = ModelImporterSecondaryUVMarginMethod.Calculate;
             var filename = Path.GetFileNameWithoutExtension(assetPath);
             model.secondaryUVMinLightmapResolution = filename == "ComputerDesk" || filename == "SewingDesk"
                 ? 64
                 : (filename == "Blinds" ? 48 : (filename == "DrawerCabinet" ? 24 : 20));
             model.secondaryUVMinObjectScale = 1;
-            model.meshCompression = filename == "DeskDevices" ? ModelImporterMeshCompression.High : ModelImporterMeshCompression.Low;
+            model.meshCompression = filename == "DeskDevices" || filename == "PhoneStand" || filename == "YoYo" ? ModelImporterMeshCompression.High : ModelImporterMeshCompression.Low;
             model.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
         }
 
@@ -131,7 +134,8 @@ namespace Langley.Editor
             texture.maxTextureSize = textureName switch
             {
                 "P_BasketLower" or "P_BasketUpper" or "P_ManualEN" or "P_Melon" or "P_Square" or "P_MarkerBox" => 512,
-                "LidInk" => 1024,
+                "LidInk" or "FleecePile" => 1024,
+                "YoYo" or "Embroidery" or "ChairLever" => 512,
                 "P_Marker" or "P_MarkerBlue" or "P_MarkerGold" or "P_MarkerCoral" => 512,
                 "P_Brother" or "P_Meter" or "P_F15" or "P_DressForm" or "P_Quest" or "GameSir" or "DeskVisibility" => 512,
                 "Sakura" or "Huntsman" or "HuntsmanLED" or "Strix" => 1024,
@@ -141,9 +145,23 @@ namespace Langley.Editor
                 _ => 256,
             };
             texture.textureCompression = TextureImporterCompression.CompressedHQ;
+            if (textureName == "FleecePile")
+            {
+                // Independent linear slope and height channels, not a colour or a Unity normal map.
+                texture.sRGBTexture = false;
+                texture.textureCompression = TextureImporterCompression.Uncompressed;
+            }
             texture.alphaSource = TextureImporterAlphaSource.None;
-            // Opaque furniture albedo needs no alpha channel. Keep full-resolution mipmaps.
-            if (textureName == "JoineryAtlas" || textureName == "BedPine")
+            bool screen = textureName.StartsWith("Display", StringComparison.Ordinal);
+            if (screen)
+            {
+                // Panel UV restores the 16:9 aspect of the power-of-two BC1 texture.
+                texture.maxTextureSize = textureName == "DisplayDesktop" ? 1024 : 512;
+                texture.npotScale = TextureImporterNPOTScale.ToNearest;
+                texture.wrapMode = TextureWrapMode.Clamp;
+            }
+            // Opaque RGB textures do not need an alpha channel.
+            if (screen || textureName is "JoineryAtlas" or "BedPine" or "YoYo" or "Strix")
             {
                 var settings = texture.GetPlatformTextureSettings("Standalone");
                 settings.overridden = true;
@@ -154,13 +172,7 @@ namespace Langley.Editor
             }
             texture.mipmapEnabled = true;
             texture.anisoLevel = 8;
-            if (textureName.StartsWith("Display", StringComparison.Ordinal))
-            {
-                texture.maxTextureSize = 512;
-                texture.npotScale = TextureImporterNPOTScale.None;
-                texture.wrapMode = TextureWrapMode.Clamp;
-                return;
-            }
+            if (screen) return;
             if (textureName.EndsWith("Normal", StringComparison.Ordinal))
                 texture.textureType = TextureImporterType.NormalMap;
             if (textureName.EndsWith("Height", StringComparison.Ordinal))
@@ -544,6 +556,16 @@ namespace Langley.Editor
             if (world.GetComponent<PipelineManager>() == null)
                 world.AddComponent<PipelineManager>();
 
+            // The descriptor alone leaves jump impulse at zero. Keep the SDK's movement defaults.
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Packages/com.vrchat.worlds/Samples/UdonExampleScene/Prefabs/VRCWorld.prefab");
+            var settings = prefab.GetComponents<UdonBehaviour>()
+                .Single(u => u.programSource && u.programSource.name == "VRCWorldSettings");
+            var movement = world.AddComponent<UdonBehaviour>();
+            movement.programSource = settings.programSource;
+            movement.SyncMethod = settings.SyncMethod;
+            movement.AssignProgramAndVariables(settings.programSource.SerializedProgramAsset, settings.publicVariables);
+
             var floor = FindMesh(geometry, "CarpetFloor").bounds;
             var door = FindMesh(geometry, "EntryDoor").bounds;
             var inward = new Vector3(0, 0, Mathf.Sign(floor.center.z - door.center.z));
@@ -616,6 +638,7 @@ namespace Langley.Editor
         {
             var geometry = scene.GetRootGameObjects().Single(root => root.name == "Room Geometry");
             EnsureDesk(geometry.transform);
+            SetupPhone(geometry.transform);
             EnsureMarkers(scene, geometry.transform);
             SyncModelPositions(geometry.transform);
             PrepareDoors(geometry.transform);
@@ -718,6 +741,9 @@ namespace Langley.Editor
             ProbeReadings("Day");
             BindSwitch(geometry.transform, lightingRoot, night);
             BuildWorkstation(geometry.transform);
+            SetupYoYo(geometry.transform);
+            SetupChair(geometry.transform);
+            SetupPrism(geometry.transform);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();

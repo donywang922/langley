@@ -158,12 +158,32 @@ namespace Langley.Editor
 
         static void FitDuvetButton(GameObject duvet, Transform geometry)
         {
-            var bounds = FindMesh(geometry, "DuvetButton").bounds;
+            var key = FindMesh(geometry, "DuvetButton");
+            var bounds = key.bounds;
+            key.enabled = false;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(key);
+            var centre = new Vector3(bounds.center.x, bounds.center.y, bounds.min.z);
             var box = duvet.GetComponent<BoxCollider>();
             box.isTrigger = true;
-            box.center = duvet.transform.InverseTransformPoint(bounds.center);
-            box.size = bounds.size;
+            box.center = duvet.transform.InverseTransformPoint(centre + Vector3.forward * .006f);
+            box.size = new Vector3(.096f, .064f, .012f);
             EditorUtility.SetDirty(box);
+
+            var sim = duvet.GetComponent<Duvet>();
+            var mark = duvet.transform.Find("Duvet ink");
+            if (!mark) mark = PaintedQuad(duvet.transform, "Duvet ink", "DuvetInk", "Langley/LidInk").transform;
+            mark.position = centre + Vector3.forward * .0007f;
+            mark.rotation = Quaternion.Euler(0,180,0);
+            mark.localScale = new Vector3(box.size.x, box.size.y, 1);
+            sim.button = mark.GetComponent<Renderer>();
+            sim.spreadIcon = AssetDatabase.LoadAssetAtPath<Texture2D>(Root+"/Textures/DuvetSpread.png");
+            sim.foldIcon = AssetDatabase.LoadAssetAtPath<Texture2D>(Root+"/Textures/DuvetFold.png");
+            if (!sim.spreadIcon || !sim.foldIcon) throw new Exception("Missing duvet ink textures");
+            sim.button.sharedMaterial.mainTexture = sim.spreadIcon;
+            EditorUtility.SetDirty(sim.button.sharedMaterial);
+            UdonSharpEditorUtility.CopyProxyToUdon(sim);
+            EditorUtility.SetDirty(sim);
+            EditorUtility.SetDirty(UdonSharpEditorUtility.GetBackingUdonBehaviour(sim));
         }
 
         [MenuItem("Langley/Set up interactive duvet")]
@@ -195,9 +215,9 @@ namespace Langley.Editor
             cloth.SetFloat("_Dusk",0);
             r.sharedMaterial=cloth;
             obj.GetComponent<MeshFilter>().sharedMesh=QuiltGrid();
-            FitDuvetButton(obj, GameObject.Find("Room Geometry").transform);
             var sim=obj.GetComponent<Duvet>();
             if(!sim) sim=obj.AddUdonSharpComponent<Duvet>();
+            FitDuvetButton(obj, GameObject.Find("Room Geometry").transform);
             sim.cover=r;
             sim.room=GameObject.Find("Room Reflection").GetComponent<ReflectionProbe>();
             sim.state=QuiltState("DuvetState");

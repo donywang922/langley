@@ -10,7 +10,11 @@ namespace Langley
     public class Workstation : UdonSharpBehaviour
     {
         public Transform[] rig, parts, keys;
-        public Renderer display;
+        public Renderer display, videoScreen;
+        public GameObject videoUI;
+        public Animator videoControls;
+        public Yamadev.YamaStream.Controller videoPlayer;
+        public BoxCollider power;
         public Texture[] pages;
         public GameObject pads, canvas;
         private int screenLight;
@@ -81,7 +85,15 @@ namespace Langley
             }
             if (page==0) poweredAt=Time.time;
             page = id;
-            display.enabled = page != 0;
+            bool video = page == 2;
+            if (videoScreen.enabled && !video) videoPlayer.Stopped = true;
+            videoScreen.enabled = video;
+            videoUI.SetActive(video);
+            if (video) videoControls.Play("ToggleUI.UIOn",0,1f);
+            display.enabled = page != 0 && !video;
+            // Leave the URL field and playback controls unobstructed.
+            power.center = video ? new Vector3(0,-.18f,0) : Vector3.zero;
+            power.size = new Vector3(.597f,video ? .022f : .336f,.012f);
             // X is the synchronised keyboard cycle start. Y approximates the
             // amount of light returned by the current application.
             VRCShader.SetGlobalVector(screenLight,page == 0 ? Vector4.zero :

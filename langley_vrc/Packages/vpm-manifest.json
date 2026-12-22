@@ -11,6 +11,9 @@
     },
     "net.ureishi.qvpen": {
       "version": "3.3.15"
+    },
+    "net.kwxxw.yama-stream": {
+      "version": "1.5.22"
     }
   },
   "locked": {
@@ -32,6 +35,12 @@
       "version": "3.3.15",
       "dependencies": {
         "com.vrchat.worlds": "^3.5.0"
+      }
+    },
+    "net.kwxxw.yama-stream": {
+      "version": "1.5.22",
+      "dependencies": {
+        "com.vrchat.worlds": ">=3.7.1"
       }
     }
   }

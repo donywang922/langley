@@ -96,7 +96,7 @@ namespace Langley.Editor
                 if(Time.time<nextTick) return;
                 var screen=(Renderer)desk.GetProgramVariable("display");
                 var keys=(Transform[])desk.GetProgramVariable("keys");
-                var controls=root.GetComponentsInChildren<UdonBehaviour>().Where(b=>b!=desk && !b.GetComponent<Rigidbody>());
+                var controls=root.GetComponentsInChildren<UdonBehaviour>().Where(b=>b.GetComponent<BoxCollider>() && !b.GetComponent<Rigidbody>() && !b.GetComponent<Canvas>());
                 void Check(bool ok,string what) { if(!ok) throw new Exception("Desk step "+tick+" "+what); }
                 UdonBehaviour Button(int id) => controls.Single(b=>(int)b.GetProgramVariable("action")==id);
                 void Click(int id) => Button(id).Interact();
@@ -116,7 +116,13 @@ namespace Langley.Editor
                 }
                 void Screen(int n)
                 {
-                    Check(screen.enabled==(n!=0) && screen.sharedMaterial.GetFloat("_Mode")==n,"screen "+n);
+                    Check(screen.enabled==(n!=0 && n!=2) && screen.sharedMaterial.GetFloat("_Mode")==n,"screen "+n);
+                    var video=(Renderer)desk.GetProgramVariable("videoScreen");
+                    var ui=(GameObject)desk.GetProgramVariable("videoUI");
+                    var power=(BoxCollider)desk.GetProgramVariable("power");
+                    Check(video.enabled==(n==2) && ui.activeSelf==(n==2),"video page");
+                    Check((power.center.y<-.17f)==(n==2),"power target");
+                    if(n==1) Check(screen.sharedMaterial.mainTexture.name=="DisplayDesktop","desktop screenshot");
                     Check((Shader.GetGlobalVector("_UdonLangleyScreen").z>.5f)==(n!=0),"spectrum");
                 }
                 void Shot(string label)
@@ -153,6 +159,8 @@ namespace Langley.Editor
                     CaptureView(preview,new Vector3(1.082f,1.028f,.87f),new Vector3(1.347f,.791f,.467f),37,"pc-quest.jpg");
                     Keyboard("off");
                     Click(0); Screen(1); Shot("desktop"); Keyboard("on");
+                    var panel=(Transform)desk.GetProgramVariable("panel");
+                    CaptureView(preview,panel.position+panel.forward*.58f,panel.position,46,"pc-desktop-close.jpg");
                     var cube=GameObject.Find("Desk Reflection").GetComponent<ReflectionProbe>();
                     var probes=new System.Collections.Generic.List<UnityEngine.Rendering.ReflectionProbeBlendInfo>();
                     rig[0].GetComponentsInChildren<MeshRenderer>().Single(r=>r.name=="Huntsman").GetClosestReflectionProbes(probes);
@@ -160,7 +168,7 @@ namespace Langley.Editor
                     lights.Interact(); Keyboard("night"); Check(cube.intensity==0,"night reflection");
                     lights.Interact(); Check(cube.intensity>0,"day reflection");
                     Debug.Log("Verified local desk reflection and contact materials");
-                    Click(2); Screen(2); Shot("video");
+                    Click(2); Screen(2);
                     Click(3); Screen(3); Shot("music");
                     mouse.OnPickup(); Screen(1);
                     rig[1].position+=Vector3.up*.15f;
@@ -253,6 +261,47 @@ namespace Langley.Editor
                 if(tick==102)
                 {
                     Screen(2);
+                    Shot("video");
+                    var panel=(Transform)desk.GetProgramVariable("panel");
+                    CaptureView(preview,panel.position+panel.forward*.58f,panel.position,46,"pc-video-close.jpg");
+                    var player=(UdonBehaviour)desk.GetProgramVariable("videoPlayer");
+                    Check((bool)player.GetProgramVariable("_isLocal"),"local playback");
+                    Check(((GameObject)desk.GetProgramVariable("videoUI")).GetComponentsInChildren<VRC.SDK3.Components.VRCUrlInputField>().Length>0,"URL input");
+                    if(Environment.GetCommandLineArgs().Contains("-testDeskVideo"))
+                    {
+                        var ui=((GameObject)desk.GetProgramVariable("videoUI")).GetComponent<UdonBehaviour>();
+                        var field=(VRC.SDK3.Components.VRCUrlInputField)ui.GetProgramVariable("_urlInputFieldTop");
+                        ui.SendCustomEvent("SetUnityPlayerEvent");
+                        field.SetUrl(new VRCUrl("http://127.0.0.1:18567/pattern.mp4"));
+                        ui.SendCustomEvent("PlayUrlTop");
+                        ui.SendCustomEvent("PlayUrlTopEvent");
+                        nextTick=Time.time+2;
+                        tick++;
+                        return;
+                    }
+                }
+                if(tick==103)
+                {
+                    var renderer=(Renderer)desk.GetProgramVariable("videoScreen");
+                    var props=new MaterialPropertyBlock();
+                    renderer.GetPropertyBlock(props,0);
+                    var frame=props.GetTexture("_MainTex");
+                    if(!frame || frame.width<64) return;
+                    Debug.Log($"YamaPlayer texture {frame.width} x {frame.height}");
+                    ((Animator)desk.GetProgramVariable("videoControls")).SetTrigger("ToggleUI");
+                    nextTick=Time.time+2;
+                    tick++;
+                    return;
+                }
+                if(tick==104)
+                {
+                    var panel=(Transform)desk.GetProgramVariable("panel");
+                    CaptureView(preview,panel.position+panel.forward*.58f,panel.position,46,"pc-playing-close.jpg");
+                    Debug.Log("Verified YamaPlayer video texture on ASUS");
+                }
+                if(tick>=102)
+                {
+                    Click(0); Screen(0);
                     var hits=(Collider[])desk.GetProgramVariable("keyHits");
                     Check(!hits.Any(h=>h.enabled) && !((GameObject)desk.GetProgramVariable("pads")).activeSelf,"piano shut down");
                     Check(Vector3.Distance(rig[1].position,mouseStart)<.001 && Vector3.Distance(rig[7].position,ballStart)<.001,"rapid switching");

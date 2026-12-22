@@ -42,29 +42,13 @@ Shader "Langley/Workstation" {
    half4 frag(v2f_img i):SV_Target {
        float2 p=i.uv;
        half3 c=tex2D(_MainTex,p).rgb;
-       if(_Mode==1){
-           float2 q=(p-.5)*float2(1.78,1);
-           float r=length(q);
-           c=lerp(half3(.009,.025,.12),half3(.055,.45,.94),saturate(.72-q.y-r*.45));
-           float a=atan2(q.y,q.x);
-           for(int k=0;k<6;k++){
-               float f=r+.075*sin(a*3+1.2*k)+.026*sin(5*a+k)-.048*k;
-               if(f<.207) c=lerp(half3(.006,.025,.24),half3(.14,.62,1),pow(saturate(f/.207),4));
-           }
-           if(p.y<.066) c=half3(.018,.035,.088);
-           if(rect(p,float2(.5,.033),float2(.111,.017)) && frac((p.x-.389)*27)<.63)
-               c=.43+.39*cos(floor(p.x*27)*1.9+float3(.2,2,4));
-           if(p.x<.064 && p.y>.65 && frac(p.y*9)<.46 && p.x>.033) c=half3(.42,.74,.98);
-       }
-       if(_Mode==2 || _Mode==3){
-           if(_Mode==3){
-               c=lerp(half3(.021,.013,.044),half3(.146,.044,.19),p.y);
-               if(rect(p,float2(.30,.535),float2(.164,.292)))
-                   c=tex2D(_MainTex,(p-float2(.30,.535))*float2(1.71,1.71)+.5).rgb;
-               if(rect(p,float2(.69,.52),float2(.162,.31)) && frac(p.x*62)<.64 &&
-                 abs(p.y-.52)<.043+.15*abs(sin(floor(p.x*62)*9.4+_Time.y*2.6)))
-                   c=lerp(half3(.99,.18,.46),half3(.33,.75,1),p.y);
-           }
+       if(_Mode==3){
+           c=lerp(half3(.021,.013,.044),half3(.146,.044,.19),p.y);
+           if(rect(p,float2(.30,.535),float2(.164,.292)))
+               c=tex2D(_MainTex,(p-float2(.30,.535))*float2(1.71,1.71)+.5).rgb;
+           if(rect(p,float2(.69,.52),float2(.162,.31)) && frac(p.x*62)<.64 &&
+             abs(p.y-.52)<.043+.15*abs(sin(floor(p.x*62)*9.4+_Time.y*2.6)))
+               c=lerp(half3(.99,.18,.46),half3(.33,.75,1),p.y);
            if(p.y<.148 || p.y>.957) c=half3(.011,.012,.021);
            if(abs(p.y-.139)<.006) c=p.x<.42 ? half3(.97,.19,.33):.17;
            if(length((p-float2(.42,.139))*float2(1.78,1))<.013) c=1;

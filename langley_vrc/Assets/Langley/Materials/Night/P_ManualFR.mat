@@ -41,5 +41,5 @@ Material:
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 0}
     - _NightST: {r: 1, g: 1, b: 0, a: 0}
-    - _Probe: {r: 0.009240415, g: 0.0087466715, b: 0.007320347, a: 1}
+    - _Probe: {r: 0.009424427, g: 0.008883753, b: 0.007350231, a: 1}
   m_BuildTextureStacks: []

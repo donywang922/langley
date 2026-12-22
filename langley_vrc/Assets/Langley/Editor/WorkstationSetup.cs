@@ -138,12 +138,39 @@ namespace Langley.Editor
             return pickup;
         }
 
-        static void BuildWorkstation(Transform geometry)
+        static void InstallVideo(Workstation desk)
         {
-            const string name="Desk Interaction";
-            var old=GameObject.Find(name);
-            if (old) UnityEngine.Object.DestroyImmediate(old);
-            foreach (var script in new[]{"Workstation","DeskInput","DeskGrip"})
+            const string path="Packages/net.kwxxw.yama-stream/YamaPlayer.prefab";
+            var prefab=AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            var player=(GameObject)PrefabUtility.InstantiatePrefab(prefab,desk.panel);
+            var t=player.transform;
+            t.localPosition=Vector3.forward*.0015f;
+            t.localRotation=Quaternion.Euler(0,180,0);
+            t.localScale=Vector3.one*(.336f/1.5f);
+            desk.videoPlayer=player.GetComponentInChildren<Yamadev.YamaStream.Controller>();
+            var settings=new SerializedObject(desk.videoPlayer);
+            settings.FindProperty("_isLocal").boolValue=true;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            desk.videoScreen=t.Find("Screen").GetComponent<Renderer>();
+            desk.videoScreen.enabled=false;
+            desk.videoScreen.shadowCastingMode=ShadowCastingMode.Off;
+            desk.videoUI=t.Find("ScreenUI").gameObject;
+            desk.videoControls=desk.videoUI.GetComponentsInChildren<Animator>(true).Single(a=>a.name=="Control" && a.runtimeAnimatorController.name=="UI");
+            desk.videoUI.transform.localPosition=Vector3.back*.005f;
+            var font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            foreach(var label in desk.videoUI.GetComponentsInChildren<UnityEngine.UI.Text>(true))
+            {
+                label.font=font;
+                PrefabUtility.RecordPrefabInstancePropertyModifications(label);
+            }
+            desk.videoUI.SetActive(false);
+            foreach(var obj in new UnityEngine.Object[]{t,desk.videoScreen,desk.videoUI,desk.videoUI.transform,desk.videoPlayer})
+                PrefabUtility.RecordPrefabInstancePropertyModifications(obj);
+        }
+
+        static void CompileDeskPrograms()
+        {
+            foreach (var script in new[]{"Workstation","DeskInput","DeskGrip","JoinHistory"})
             {
                 var path=Root+"/"+script+".asset";
                 if (AssetDatabase.LoadAssetAtPath<UdonSharpProgramAsset>(path)) continue;
@@ -154,6 +181,14 @@ namespace Langley.Editor
             }
             AssetDatabase.SaveAssets();
             UdonSharp.Compiler.UdonSharpCompilerV1.CompileSync();
+        }
+
+        static void BuildWorkstation(Transform geometry)
+        {
+            const string name="Desk Interaction";
+            var old=GameObject.Find(name);
+            if (old) UnityEngine.Object.DestroyImmediate(old);
+            CompileDeskPrograms();
             var root=new GameObject(name).transform;
             var desk=root.gameObject.AddUdonSharpComponent<Workstation>();
             MeshRenderer Part(string key) => FindMesh(geometry,key);
@@ -171,8 +206,10 @@ namespace Langley.Editor
             var panel=Part("VG279Q3AScreen");
             desk.panel=Node(root,"VG279Q3A",panel.bounds.center);
             desk.panel.rotation=Quaternion.Euler(0,-3,0);
-            Hit(desk,desk.panel,0,"主屏开关",desk.panel.position,new Vector3(.597f,.336f,.012f)).transform.rotation=desk.panel.rotation;
-            desk.pages=new[]{"overview-on","overview-on","overview-on","overview-on","aff2","blenderUI","fl3"}
+            desk.power=Hit(desk,desk.panel,0,"主屏开关",desk.panel.position,new Vector3(.597f,.336f,.012f));
+            desk.power.transform.rotation=desk.panel.rotation;
+            InstallVideo(desk);
+            desk.pages=new[]{"Desktop","Desktop","Desktop","overview-on","aff2","blenderUI","fl3"}
                 .Select(s=>(Texture)AssetDatabase.LoadAssetAtPath<Texture2D>($"{Root}/Textures/Display{s}.png")).ToArray();
             if (desk.pages.Any(p=>!p)) throw new Exception("Missing display texture");
             var lcd=DeskMaterial("LCD","Langley/Workstation");
@@ -196,15 +233,7 @@ namespace Langley.Editor
             desk.stylus=Grip(desk,6,4,"Intuos 笔",new Vector3(.149f,.018f,.018f));
             desk.ball=Grip(desk,7,5,"拿出球体",Vector3.one);
             desk.sphere=desk.ball.GetComponent<Rigidbody>();
-            var sensor=GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            UnityEngine.Object.DestroyImmediate(sensor.GetComponent<Collider>());
-            sensor.name="Optical sensor";
-            sensor.transform.SetParent(desk.rig[1],false);
-            sensor.transform.localPosition=new Vector3(.001f,.0005f,.003f);
-            sensor.transform.localScale=new Vector3(.009f,.0016f,.012f);
-            var red=DeskMaterial("Sensor","Unlit/Color");
-            red.color=new Color(1,.018f,.006f);
-            sensor.GetComponent<Renderer>().sharedMaterial=red;
+            FitAcerAndMouse(geometry,desk.rig[1]);
             desk.canvas=Node(root,"Affinity",desk.panel.position).gameObject;
             var blue=DeskMaterial("TabletInk","Unlit/Color");
             blue.color=new Color(.085f,.20f,.55f);

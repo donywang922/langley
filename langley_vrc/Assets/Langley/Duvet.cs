@@ -14,6 +14,8 @@ namespace Langley
         public Material solver;
         public Camera above, below;
         public Renderer cover;
+        public Renderer button;
+        public Texture2D spreadIcon, foldIcon;
         public ReflectionProbe room;
         private Material cloth;
         private Vector3 origin;
@@ -46,6 +48,11 @@ namespace Langley
             left=right=0;
             reach=clock=0;
             solver.SetFloat("_Flat",flat?1:0);
+            if (button)
+            {
+                button.material.mainTexture = flat ? foldIcon : spreadIcon;
+                InteractionText = flat ? "收拢被子" : "铺开被子";
+            }
             VRCGraphics.Blit(scratch,state,solver,0);
             cloth.SetTexture("_State",state);
             cloth.SetTexture("_Contact",shadow);
