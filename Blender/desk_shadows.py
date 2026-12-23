@@ -31,6 +31,9 @@ def bake_shadows(bitmap):
     atlas = np.zeros((512,512,4),'f')
     atlas[:,:,3] = 1
     for i,(name,w,h) in enumerate(FOOTPRINTS):
+        # Retain the existing atlas indices, leaving the former desk shadow empty.
+        if name == 'G432':
+            continue
         o = bpy.data.objects[name]
         pivot = o.matrix_world.translation
         vertices = []

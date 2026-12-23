@@ -9,7 +9,7 @@ from mathutils import Matrix
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from export_props import arrange
+from export_props import arrange, desk_props
 from export_marker import export_marker
 from desk_parts import articulate
 from desk_shadows import bake_shadows
@@ -94,22 +94,12 @@ def export_part(source, name, pos, angle=180, pitch=0):
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-export_part('显示器_ASUS TUF VG279Q3A','VG279Q3A',(1.131,.184,SHELF),183)
-export_part('显示器_Acer SA240Y','SA240Y',(.548,.181,SHELF),174)
-export_part('主机_ASUS ROG Strix G16CH','Strix',(.155,.284,TOP))
-export_part('键盘_Razer Huntsman V3 Pro','Huntsman',(1.042,.498,TOP))
-export_part('鼠标垫_樱花玻璃','Sakura',(.58,.437,TOP))
-export_part('鼠标_Razer DeathAdder V3','DeathAdder',(.689,.495,PAD),164)
-export_part('数位板_Wacom Intuos S','Intuos',(1.209,.236,TOP))
-export_part('轨迹球_Kensington SlimBlade Pro','SlimBlade',(.988,.234,TOP))
-# Front edge rests on the back of the glass pad. Back feet rest on the desk.
-export_part('MIDI键盘_Arturia MiniLab 3','MiniLab',(.581,.172,TOP+.00204),180,-1.07)
-export_part('耳机_Logitech G432','G432',(.473,.456,PAD),270)
+desk_props(export_part)
 for device in ('Intuos', 'SlimBlade', 'MiniLab'):
     articulate(bpy.data.objects[device])
 arrange(OUT, bitmap)
 for obj in bpy.context.scene.objects:
-    if obj.name in {'P_Brother', 'P_Meter', 'P_Carton', 'P_Dell', 'P_Infrared',
+    if obj.name in {'P_Brother', 'P_Meter', 'P_Dell', 'P_Infrared',
                     'P_ThreadBin', 'P_Crimper', 'P_Boom', 'SlimBlade'}:
         hard_surface(obj)
 bake_shadows(bitmap)
