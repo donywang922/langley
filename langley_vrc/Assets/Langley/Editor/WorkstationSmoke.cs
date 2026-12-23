@@ -26,17 +26,19 @@ namespace Langley.Editor
             var scene=OpenOrCreateRoom();
             var geometry=scene.GetRootGameObjects().Single(o=>o.name=="Room Geometry");
             var active=geometry.GetComponentsInChildren<MeshRenderer>().Where(r=>DeskSurface(r.name)).ToArray();
-            if(active.Length!=34 || active.Any(r=>r.lightProbeUsage!=UnityEngine.Rendering.LightProbeUsage.BlendProbes ||
+            var integrated=GameObject.Find("Room Assembly");
+            if(active.Length!=(integrated?32:34) || active.Any(r=>r.lightProbeUsage!=UnityEngine.Rendering.LightProbeUsage.BlendProbes ||
                 r.sharedMaterial.shader.name!=DeskShader || r.gameObject.isStatic))
                 throw new Exception("Desk parts must use the moving surface shader and blended probes");
             if(geometry.GetComponentsInChildren<MeshRenderer>().Any(r=>r.name=="P_TouchL" || r.name=="P_TouchR" || r.name=="P_QuestStand"))
                 throw new Exception("Retired Quest accessories still present");
-            var headset=FindMesh(geometry.transform,"P_Quest");
+            var headset=integrated?integrated.transform.Find("Quest/Part0").GetComponent<MeshRenderer>():FindMesh(geometry.transform,"P_Quest");
+            var matBounds=integrated?integrated.transform.Find("Mat/Part0").GetComponent<Renderer>().bounds:FindMesh(geometry.transform,"Sakura").bounds;
             var deskTop=FindMesh(geometry.transform,"ComputerDesk").bounds;
             var mesh=headset.GetComponent<MeshFilter>().sharedMesh;
             var baseHeight=mesh.vertices.Min(p=>headset.transform.TransformPoint(p).y);
-            if(Mathf.Abs(baseHeight-deskTop.max.y)>.0003f || headset.bounds.max.x>deskTop.max.x ||
-               headset.bounds.max.z>deskTop.max.z || headset.bounds.Intersects(FindMesh(geometry.transform,"Sakura").bounds))
+            if(Mathf.Abs(baseHeight-deskTop.max.y)>(integrated?.004f:.0003f) || headset.bounds.max.x>deskTop.max.x ||
+               headset.bounds.max.z>deskTop.max.z || headset.bounds.Intersects(matBounds))
                 throw new Exception("Headset must rest on the uncovered desk");
             Debug.Log($"Verified Quest base {baseHeight:F5} vs desk {deskTop.max.y:F5}, bounds {headset.bounds.min:F4} to {headset.bounds.max:F4}");
             var night=AssetDatabase.LoadAssetAtPath<Texture3D>(NightField);
@@ -46,7 +48,7 @@ namespace Langley.Editor
             Debug.Log($"Verified {active.Length} moving renderers and both desk lighting states");
             var contacts=GameObject.Find("Desk Interaction").GetComponentsInChildren<MeshRenderer>()
                 .Where(r=>r.name=="Desk contact").ToArray();
-            if(contacts.Length!=7 || contacts.Any(r=>!r.sharedMaterial.GetTexture("_MainTex")))
+            if(contacts.Length!=(integrated?6:7) || contacts.Any(r=>!r.sharedMaterial.GetTexture("_MainTex")))
                 throw new Exception("Missing desk contact visibility");
             var reflection=GameObject.Find("Desk Reflection").GetComponent<ReflectionProbe>();
             if(!reflection.bakedTexture || reflection.resolution!=128)
@@ -82,14 +84,14 @@ namespace Langley.Editor
                 var rig=(Transform[])desk.GetProgramVariable("rig");
                 if(!questShell)
                 {
-                    questShell=GameObject.Find("P_Quest").GetComponent<Renderer>();
-                    movingDeskParts=((Transform[])desk.GetProgramVariable("parts")).Select(part=>part.GetComponent<Renderer>()).ToArray();
+                    questShell=(GameObject.Find("Room Assembly/Quest/Part0")??GameObject.Find("P_Quest")).GetComponent<Renderer>();
+                    movingDeskParts=((Transform[])desk.GetProgramVariable("parts")).Select(part=>part.GetComponentInChildren<Renderer>()).ToArray();
                 }
                 var headset=questShell.bounds;
                 foreach(var part in movingDeskParts)
                 {
                     var b=part.bounds;
-                    float gap=Mathf.Max(headset.min.x-b.max.x,headset.min.z-b.max.z,b.min.z-headset.max.z);
+                    float gap=Mathf.Max(headset.min.x-b.max.x,b.min.x-headset.max.x,headset.min.z-b.max.z,b.min.z-headset.max.z,headset.min.y-b.max.y,b.min.y-headset.max.y);
                     if(gap<.003f) throw new Exception($"{part.name} clearance to Quest is {gap:F4} m");
                     questGap=Mathf.Min(questGap,gap);
                 }

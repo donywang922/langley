@@ -108,7 +108,7 @@ namespace Langley
         {
             if (id == 1) { holdingMouse = true; SelectPage(1); }
             if (id == 4) holdingPen = true;
-            if (id == 5) { loose = true; contact = 0; }
+            if (id == 5) { loose = true; contact = 0; sphere.isKinematic = !ball.IsHeld; sphere.useGravity = false; }
         }
 
         public void Release(int id)
@@ -131,16 +131,12 @@ namespace Langley
         {
             float shift = Ease((travel-.36f)*1.57f);
             float clearance = shift * (1-Ease(travel-3));
-            rig[0].position = home[0]+new Vector3(.014f*shift,0,.128f*clearance);
+            rig[0].position = home[0]+new Vector3(.138f*shift,0,.128f*clearance);
             if (!holdingMouse)
             {
-                rig[1].position = home[1]+new Vector3(.074f*shift,0,.186f*clearance);
+                rig[1].position = home[1]+new Vector3(.160f*shift,0,.186f*clearance);
                 rig[1].rotation = Quaternion.identity;
             }
-            float park = Ease(travel*1.6f);
-            float tilt = Ease((travel-.3f)*1.5f);
-            rig[2].rotation = Quaternion.Euler(-90*tilt,0,0);
-            rig[2].position = home[2]+new Vector3(0,.11f*Mathf.Sin(tilt*Mathf.PI)-.101f*tilt,.33f*park-.087f*tilt);
             for(int id=4;id<=6;id++)
             {
                 int index=id-1;
@@ -149,7 +145,10 @@ namespace Langley
                 Vector3 p = home[index];
                 if (id == 6)
                 {
-                    p = Vector3.Lerp(p,new Vector3(.537f,.7332f,.501f),Ease((t-1)*.5f));
+                    // Slide under the riser before pulling past the headset.
+                    p.x = Mathf.Lerp(p.x,.682f,Ease(t));
+                    p.z = Mathf.Lerp(p.z,.501f,Ease((t-1)*.5f));
+                    p.y += .0032f*pull;
                     rig[index].rotation = Quaternion.Euler(1.07f*pull,0,0);
                 }
                 else
@@ -157,7 +156,7 @@ namespace Langley
                     p.z = Mathf.Lerp(p.z,.412f,pull)+.074f*settle;
                     // Clear the Quest shell before crossing the keyboard.
                     if(id==4) p.x-=.026f*Ease(t);
-                    p.x = Mathf.Lerp(p.x,.61f,slide);
+                    p.x = Mathf.Lerp(p.x,.678f,slide);
                     p.y += .004f*pull-.0008f*settle;
                 }
                 rig[index].position=p;

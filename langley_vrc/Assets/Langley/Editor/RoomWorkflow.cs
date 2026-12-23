@@ -636,6 +636,7 @@ namespace Langley.Editor
 
         private static void Bake(Scene scene)
         {
+            if (GameObject.Find("Room Assembly")) { BakeAssembly(scene); return; }
             var geometry = scene.GetRootGameObjects().Single(root => root.name == "Room Geometry");
             EnsureDesk(geometry.transform);
             SetupPhone(geometry.transform);
