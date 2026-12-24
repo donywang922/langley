@@ -9,6 +9,7 @@ namespace Langley
     {
         public QvPen_Pen pen;
         public Transform cap;
+        public Animator capAnimator;
         public Transform box;
         public GameObject menu;
 
@@ -24,9 +25,7 @@ namespace Langley
             if (posted != held)
             {
                 posted = held;
-                // GN7100 "Cap Posted" in the +Z brush coordinate system.
-                cap.localPosition = held ? new Vector3(0, 0, -.0362f) : Vector3.zero;
-                cap.localRotation = held ? Quaternion.Euler(180, 0, 0) : Quaternion.identity;
+                if (capAnimator) capAnimator.SetBool("Posted", held);
             }
 
             Vector3 delta = pen.transform.position - box.position;

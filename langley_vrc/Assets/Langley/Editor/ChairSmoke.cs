@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using VRC.SDKBase;
@@ -83,7 +84,8 @@ namespace Langley.Editor
                     case 0:
                         chairStart=root.position;
                         var geometry=GameObject.Find("Room Geometry").transform;
-                        Check(!FindMesh(geometry,"P_Vinsetto").enabled,"static duplicate");
+                        var oldVinsetto = geometry.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name == "P_Vinsetto");
+                        Check(!oldVinsetto || !oldVinsetto.enabled || !oldVinsetto.gameObject.activeInHierarchy,"static duplicate");
                         Check(seat.Find("Carpet contact").GetComponent<MeshFilter>().sharedMesh,"contact");
                         Check(seat.GetComponentsInChildren<MeshRenderer>().Length==3,"moving parts");
                         Check(grip.GetComponent<VRC_Pickup>().pickupable && grip.GetComponent<BoxCollider>().enabled,"pickup");

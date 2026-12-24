@@ -12,13 +12,14 @@ namespace Langley
         public Texture2D offIcon, onIcon;
         public Transform wall;
         public ReflectionProbe room;
+        public Animator mirrorAnimator;
         public Vector2 size;
         public Vector4 bedZone; // min Z, max Z, min Y, max Y
         public float holdSeconds = 1f, pushDistance = .03f;
         private bool grabLeft, grabRight, useLeft, useRight;
         private int hand; // 0 idle, 1 left, 2 right
-        private bool armed, releasedRequired, visible, sweeping;
-        private float started, armedDepth, sweepEnd;
+        private bool armed, releasedRequired, visible;
+        private float started, armedDepth, sweepEndAt;
         private Vector3 palm, contact;
         private Material water, glass, ink;
         private bool dark;
@@ -51,7 +52,7 @@ namespace Langley
 
         public override void Interact()
         {
-            if (!sweeping) Toggle(transform.position);
+            if (Time.time >= sweepEndAt) Toggle(transform.position);
         }
 
         private void Toggle(Vector3 origin)
@@ -60,13 +61,12 @@ namespace Langley
             releasedRequired = true;
             visible = !visible;
             UpdateButton();
-            sweeping = true;
-            started = Time.time;
+            sweepEndAt = Time.time + .94f;
             Vector3 delta = origin - wall.position;
-            sweepEnd = new Vector2(size.x * .5f + Mathf.Abs(delta.z), size.y * .5f + Mathf.Abs(delta.y)).magnitude + .12f;
+            float sweepEnd = new Vector2(size.x * .5f + Mathf.Abs(delta.z), size.y * .5f + Mathf.Abs(delta.y)).magnitude + .12f;
             glass.SetVector("_Origin", new Vector4(origin.z, origin.y, visible ? 1 : -1, 0));
-            glass.SetFloat("_Radius", 0);
-            reflection.gameObject.SetActive(true);
+            glass.SetFloat("_Radius", sweepEnd);
+            if (mirrorAnimator) mirrorAnimator.SetBool("Visible", visible);
         }
 
         public override void InputGrab(bool value, UdonInputEventArgs args)
@@ -137,17 +137,7 @@ namespace Langley
 
         public override void PostLateUpdate()
         {
-            if (sweeping)
-            {
-                float t = Mathf.Clamp01((Time.time - started) / .94f);
-                glass.SetFloat("_Radius", sweepEnd * t * (1.6f - .6f * t));
-                if (t >= 1)
-                {
-                    sweeping = false;
-                    if (!visible) reflection.gameObject.SetActive(false);
-                }
-                return;
-            }
+            if (Time.time < sweepEndAt) return;
             var player = Networking.LocalPlayer;
             if (!Utilities.IsValid(player) || !player.IsUserInVR())
             {

@@ -1,5 +1,6 @@
 using UdonSharp;
 using UnityEngine;
+using UnityEngine.Animations;
 using VRC.SDKBase;
 
 namespace Langley
@@ -16,6 +17,8 @@ namespace Langley
         public AudioLowPassFilter lowPass;
         public ReflectionProbe room;
         public Material enamel;
+        public Animator windowAnimator;
+        public PositionConstraint vrGripConstraint;
 
         private const float PlaneX = -.034f;
         private bool held, dark;
@@ -36,24 +39,47 @@ namespace Langley
         public void _Lighting()
         {
             dark = room.intensity < .01f;
-            enamel.color = dark ? new Color(.26f,.26f,.29f) : Color.white;
+            enamel.color = dark ? new Color(.26f, .26f, .29f) : Color.white;
         }
 
         private void Align()
         {
-            // VR hands can always reach the orthogonal projection. For a desktop
-            // pointer intersect the eye-to-lever ray with the same interior plane.
+            // VR hands use the YZ PositionConstraint locked to lever at PlaneX.
+            // Desktop pointers intersect the eye-to-lever ray with the same plane.
             Vector3 point = lever.position;
             VRCPlayerApi player = Networking.LocalPlayer;
-            if (Utilities.IsValid(player) && !player.IsUserInVR())
+            bool isVR = Utilities.IsValid(player) && player.IsUserInVR();
+            if (vrGripConstraint)
             {
-                Vector3 eye = player.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position;
-                if (eye.x > PlaneX)
-                    point = Vector3.Lerp(eye, point, (eye.x - PlaneX) / (eye.x - point.x));
+                if (isVR)
+                {
+                    if (!vrGripConstraint.constraintActive)
+                    {
+                        transform.SetPositionAndRotation(new Vector3(PlaneX, point.y, point.z), Quaternion.identity);
+                        vrGripConstraint.constraintActive = true;
+                    }
+                }
+                else
+                {
+                    if (vrGripConstraint.constraintActive) vrGripConstraint.constraintActive = false;
+                }
             }
-            point.x = PlaneX;
-            if ((point - transform.position).sqrMagnitude > .00000025f || transform.rotation != Quaternion.identity)
-                transform.SetPositionAndRotation(point, Quaternion.identity);
+            if (!isVR)
+            {
+                if (Utilities.IsValid(player))
+                {
+                    Vector3 eye = player.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position;
+                    if (eye.x > PlaneX)
+                        point = Vector3.Lerp(eye, point, (eye.x - PlaneX) / (eye.x - point.x));
+                }
+                point.x = PlaneX;
+                if ((point - transform.position).sqrMagnitude > .00000025f || transform.rotation != Quaternion.identity)
+                    transform.SetPositionAndRotation(point, Quaternion.identity);
+            }
+            else
+            {
+                point.x = PlaneX;
+            }
             bool clear = blinds.height > .31f && point.y + grip.size.y * .5f < .8125f + blinds.height;
             if (grip.enabled != clear) grip.enabled = clear;
         }
@@ -61,6 +87,7 @@ namespace Langley
         public override void OnPickup()
         {
             held = true;
+            if (vrGripConstraint) vrGripConstraint.constraintActive = false;
             previous = transform.position;
             axis = 0;
         }
@@ -79,8 +106,6 @@ namespace Langley
                 return;
             }
 
-            // The freely held pickup is the input only. Lock the dominant horizontal
-            // direction per grab so wrist height and diagonal jitter cannot turn the leaf.
             Vector3 delta = transform.position - previous;
             if (axis == 0)
             {
@@ -96,9 +121,8 @@ namespace Langley
 
         private void Apply()
         {
-            hinge.localRotation = Quaternion.Euler(0, -68f * opening, 0);
-            lowPass.cutoffFrequency = 420f * Mathf.Pow(40f, opening);
-            rain.volume = .5f * Mathf.Sqrt(opening);
+            if (windowAnimator) windowAnimator.SetFloat("Opening", opening);
+            if (lowPass) lowPass.cutoffFrequency = 420f * Mathf.Pow(40f, opening);
             if (opening == 0) rain.Stop();
             else if (!rain.isPlaying) rain.Play();
         }

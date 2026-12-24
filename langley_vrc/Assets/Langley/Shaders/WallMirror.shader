@@ -6,6 +6,7 @@ Shader "Langley/WallMirror"
         [HideInInspector] _ReflectionTex1 ("Right", 2D) = "black" {}
         _Origin ("Origin ZY and direction", Vector) = (0,0,1,0)
         _Radius ("Radius", Float) = 5
+        _Sweep ("Sweep", Float) = 1
     }
     SubShader
     {
@@ -19,7 +20,7 @@ Shader "Langley/WallMirror"
             #include "UnityCG.cginc"
             sampler2D _ReflectionTex0, _ReflectionTex1;
             float4 _Origin;
-            float _Radius;
+            float _Radius, _Sweep;
             struct output
             {
                 float4 pos : SV_POSITION;
@@ -41,7 +42,7 @@ Shader "Langley/WallMirror"
             half4 frag(output i) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-                float edge = (_Radius - distance(i.wall, _Origin.xy)) * _Origin.z;
+                float edge = (_Radius * _Sweep - distance(i.wall, _Origin.xy)) * _Origin.z;
                 clip(edge);
                 half3 c = unity_StereoEyeIndex == 0
                     ? tex2Dproj(_ReflectionTex0, UNITY_PROJ_COORD(i.screen)).rgb

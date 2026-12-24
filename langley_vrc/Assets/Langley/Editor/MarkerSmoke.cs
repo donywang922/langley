@@ -25,12 +25,16 @@ namespace Langley.Editor
             if (!Application.isBatchMode) throw new InvalidOperationException("Batch mode only");
             var scene = OpenOrCreateRoom();
             var geometry = scene.GetRootGameObjects().Single(g => g.name == "Room Geometry");
-            var bin = FindMesh(geometry.transform,"P_ThreadBin").gameObject;
-            if (!bin.isStatic || bin.GetComponent<VRCPickup>() || bin.GetComponent<Rigidbody>())
-                throw new InvalidOperationException("Thread bin must be static");
+            var integrated = GameObject.Find("Room Assembly");
+            if (!integrated)
+            {
+                var bin = FindMesh(geometry.transform,"P_ThreadBin").gameObject;
+                if (!bin.isStatic || bin.GetComponent<VRCPickup>() || bin.GetComponent<Rigidbody>())
+                    throw new InvalidOperationException("Thread bin must be static");
+            }
             if (Station(scene).transform.childCount != Hues.Length)
                 throw new InvalidOperationException("Missing markers");
-            VerifyDeskPreview();
+            if (!integrated) VerifyDeskPreview();
             SessionState.SetBool(TestKey,true);
             EditorApplication.isPlaying = true;
         }

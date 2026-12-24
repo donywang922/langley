@@ -57,7 +57,10 @@ namespace Langley.Editor
                 var glass = mirror.sharedMaterial;
                 bool lit = mirror.gameObject.activeInHierarchy;
                 bool circle = ring.gameObject.activeInHierarchy;
-                float radius = glass.GetFloat("_Radius");
+                var mpb = new MaterialPropertyBlock();
+                mirror.GetPropertyBlock(mpb);
+                float sweep = mpb.isEmpty ? glass.GetFloat("_Sweep") : mpb.GetFloat("_Sweep");
+                float radius = glass.GetFloat("_Radius") * sweep;
                 var touch = ring.sharedMaterial.GetVector("_Touch");
                 var origin = glass.GetVector("_Origin");
                 void Check(bool ok,string label)

@@ -12,21 +12,25 @@ namespace Langley
         public Vector3 lamp;
         public Rigidbody body;
         public VRC_Pickup grip;
+        public Animator lightAnimator;
 
-        private Material surface, beams;
         private Vector3 home;
         private Quaternion rotation;
-        private float nextCheck, target, power = 1;
+        private float nextCheck;
+        private bool dark, lit = true;
 
-        private bool dark;
-        public void _Lighting(){dark=room && room.intensity<.01f;}
+        public void _Lighting()
+        {
+            dark = room && room.intensity < .01f;
+            if (dark && lit) SetLit(false);
+        }
+
         void Start()
         {
-            _Lighting();
             home = transform.position;
             rotation = transform.rotation;
-            surface = glass.material;
-            beams = projection.material;
+            _Lighting();
+            if (lightAnimator) lightAnimator.SetBool("Lit", lit);
         }
 
         void LateUpdate()
@@ -39,26 +43,24 @@ namespace Langley
             }
             if (dark)
             {
-                if (power != 0) ApplyLight(0);
+                if (lit) SetLit(false);
                 nextCheck = 0;
                 return;
             }
             if (Time.time >= nextCheck)
             {
                 Vector3 toLamp = lamp - transform.position;
-                target = Physics.Raycast(transform.position, toLamp.normalized, toLamp.magnitude,
-                    (1 << 0) | (1 << 11), QueryTriggerInteraction.Ignore) ? 0 : 1;
+                bool unblocked = !Physics.Raycast(transform.position, toLamp.normalized, toLamp.magnitude,
+                    (1 << 0) | (1 << 11) | (1 << 17), QueryTriggerInteraction.Ignore);
+                if (unblocked != lit) SetLit(unblocked);
                 nextCheck = Time.time + (grip.IsHeld || !body.IsSleeping() ? .033f : .4f);
             }
-            if (target != power) ApplyLight(Mathf.MoveTowards(power, target, Time.deltaTime * 9));
         }
 
-        private void ApplyLight(float amount)
+        private void SetLit(bool state)
         {
-            power = amount;
-            projection.gameObject.SetActive(power > 0);
-            surface.SetFloat("_Light",power);
-            beams.SetFloat("_Light",power);
+            lit = state;
+            if (lightAnimator) lightAnimator.SetBool("Lit", lit);
         }
     }
 }

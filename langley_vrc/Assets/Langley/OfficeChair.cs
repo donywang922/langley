@@ -1,5 +1,6 @@
 using UdonSharp;
 using UnityEngine;
+using UnityEngine.Animations;
 
 namespace Langley
 {
@@ -13,6 +14,7 @@ namespace Langley
         public ReflectionProbe room;
         public Material finish, fleece, solver;
         public CustomRenderTexture motion;
+        public ParentConstraint gripConstraint;
 
         private bool held, spin, dark;
         private float handYaw, spinOffset, wake, previousTurn;
@@ -24,7 +26,7 @@ namespace Langley
             solver.SetVector("_Inertia", Vector4.zero);
             motion.Initialize();
             _Lighting();
-            AlignGrip();
+            if (gripConstraint) gripConstraint.constraintActive = true;
         }
 
         public void _Lighting()
@@ -34,15 +36,11 @@ namespace Langley
             fleece.SetFloat("_Light", dark ? .07f : 1);
         }
 
-        private void AlignGrip()
-        {
-            transform.SetPositionAndRotation(swivel.TransformPoint(headrest), swivel.rotation);
-        }
-
         public override void OnPickup()
         {
             held = true;
             spin = false;
+            if (gripConstraint) gripConstraint.constraintActive = false;
             lastHand = transform.position;
             handYaw = transform.eulerAngles.y;
             remaining = Vector3.zero;
@@ -55,11 +53,9 @@ namespace Langley
         public override void OnDrop()
         {
             held = spin = false;
-            AlignGrip();
+            if (gripConstraint) gripConstraint.constraintActive = true;
         }
 
-        // Rectangles are (min x, min z, max x, max z). Small steps keep
-        // the disc centre outside each rectangle, even on a tracking jump.
         private Vector3 Constrain(Vector3 p, float radius)
         {
             p.x = Mathf.Clamp(p.x, roomEdges.x + radius, roomEdges.z - radius);
@@ -69,8 +65,8 @@ namespace Langley
                 Vector4 b = obstacles[i];
                 float x = p.x - Mathf.Clamp(p.x, b.x, b.z);
                 float z = p.z - Mathf.Clamp(p.z, b.y, b.w);
-                float d = x*x + z*z;
-                if (d >= radius*radius || d < .000001f) continue;
+                float d = x * x + z * z;
+                if (d >= radius * radius || d < .000001f) continue;
                 float push = radius / Mathf.Sqrt(d) - 1;
                 p.x += x * push;
                 p.z += z * push;
@@ -95,11 +91,9 @@ namespace Langley
             if (move.sqrMagnitude < .000000001f && Mathf.Abs(turn) < .001f) return;
 
             Quaternion rotation = Quaternion.Euler(0, turn, 0) * swivel.rotation;
-            Vector3 hem = rotation * new Vector3(0,0,.05f);
-            Vector3 rear = rotation * new Vector3(0,0,.236f);
+            Vector3 hem = rotation * new Vector3(0, 0, .05f);
+            Vector3 rear = rotation * new Vector3(0, 0, .236f);
             Vector3 p = carriage.position + move;
-            // The lower disc encloses the non-swivelling wheels and most of the
-            // soft hem. The second disc sweeps with the upholstered backrest.
             for (int pass = 0; pass < 2; pass++)
             {
                 p = Constrain(p + hem, .405f) - hem;

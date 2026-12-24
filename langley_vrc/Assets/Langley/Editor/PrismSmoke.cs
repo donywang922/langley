@@ -44,13 +44,17 @@ namespace Langley.Editor
                 var g=GameObject.Find(PrismName);
                 var body=g.GetComponent<Rigidbody>();
                 var beams=g.transform.Find("Caustics").gameObject;
-                var mat=g.transform.Find("Glass").GetComponent<Renderer>().sharedMaterial;
+                var glassRenderer = g.transform.Find("Glass").GetComponent<Renderer>();
+                var mat = glassRenderer.sharedMaterial;
+                var mpb = new MaterialPropertyBlock();
+                glassRenderer.GetPropertyBlock(mpb);
+                float lightVal = mpb.isEmpty ? mat.GetFloat("_Light") : mpb.GetFloat("_Light");
                 var lights=GameObject.Find("Ceiling switch").GetComponent<UdonBehaviour>();
                 void Check(bool ok,string label)
                 {
-                    if (!ok) throw new Exception($"Prism {stage} {label}, {body.position:F5}, light {mat.GetFloat("_Light")}");
+                    if (!ok) throw new Exception($"Prism {stage} {label}, {body.position:F5}, light {lightVal}");
                 }
-                Debug.Log($"Prism step {stage} {body.position:F5} light {mat.GetFloat("_Light")}");
+                Debug.Log($"Prism step {stage} {body.position:F5} light {lightVal}");
                 switch(stage++)
                 {
                     case 0:
@@ -60,11 +64,11 @@ namespace Langley.Editor
                         lights.Interact();
                         break;
                     case 1:
-                        Check(!beams.activeSelf && mat.GetFloat("_Light")==0,"night");
+                        Check(!beams.activeSelf && lightVal==0,"night");
                         lights.Interact();
                         break;
                     case 2:
-                        Check(beams.activeSelf && mat.GetFloat("_Light")>.99f,"day");
+                        Check(beams.activeSelf && lightVal>.99f,"day");
                         body.isKinematic=true;
                         g.transform.SetPositionAndRotation(new Vector3(.84f,.59f,.29f),Quaternion.Euler(20,52,10));
                         break;
@@ -75,6 +79,7 @@ namespace Langley.Editor
                     case 4:
                         Check(beams.activeSelf,"unblocked");
                         g.transform.SetPositionAndRotation(rest+Vector3.up*.08f,Quaternion.identity);
+                        Physics.SyncTransforms();
                         body.isKinematic=false;
                         break;
                     case 5:

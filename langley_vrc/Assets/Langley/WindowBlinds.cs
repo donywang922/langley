@@ -1,5 +1,6 @@
 using UdonSharp;
 using UnityEngine;
+using UnityEngine.Animations;
 
 namespace Langley
 {
@@ -13,6 +14,9 @@ namespace Langley
         [HideInInspector] public float height;
         public AudioSource clatter;
         public AudioClip[] up, down;
+        public Animator blindAnimator;
+        public PositionConstraint restConstraint;
+        public Transform restAnchor;
 
         // Travel leaves 30 horizontal slats at 4.6 mm spacing below the pelmet.
         private const float Travel = 1.041f;
@@ -23,18 +27,22 @@ namespace Langley
         private void Start()
         {
             moving.SetFloat("_Lift", 0);
+            if (blindAnimator) blindAnimator.SetFloat("Lift", 0);
             _Lighting();
-            Align();
+            if (restConstraint) restConstraint.constraintActive = true;
         }
 
         private void Align()
         {
-            transform.SetPositionAndRotation(rest + Vector3.up * height, Quaternion.identity);
+            if (restConstraint) restConstraint.constraintActive = true;
+            if (restAnchor) transform.SetPositionAndRotation(restAnchor.position, Quaternion.identity);
+            else transform.SetPositionAndRotation(rest + Vector3.up * height, Quaternion.identity);
         }
 
         public override void OnPickup()
         {
             held = true;
+            if (restConstraint) restConstraint.constraintActive = false;
             lastY = transform.position.y;
             soundAnchor = height;
             direction = 0;
@@ -71,6 +79,7 @@ namespace Langley
                 {
                     height = target;
                     moving.SetFloat("_Lift", height);
+                    if (blindAnimator) blindAnimator.SetFloat("Lift", height / Travel);
                     _Lighting();
                     Sound();
                 }
