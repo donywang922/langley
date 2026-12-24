@@ -28,12 +28,12 @@ namespace Langley
             oldGlass.enabled = false;
             oldFrame.enabled = false;
             casement.SetActive(true);
-            SetLighting();
+            _Lighting();
             Apply();
             Align();
         }
 
-        private void SetLighting()
+        public void _Lighting()
         {
             dark = room.intensity < .01f;
             enamel.color = dark ? new Color(.26f,.26f,.29f) : Color.white;
@@ -73,7 +73,6 @@ namespace Langley
 
         public override void PostLateUpdate()
         {
-            if (dark != (room.intensity < .01f)) SetLighting();
             if (!held)
             {
                 if (grip.enabled || blinds.height > .31f) Align();

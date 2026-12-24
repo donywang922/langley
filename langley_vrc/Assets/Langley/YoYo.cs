@@ -29,9 +29,21 @@ namespace Langley
         private float[] lambda = new float[Segments];
         private int route = -1;
 
+        public void _Lighting()
+        {
+            bool dim = room.intensity < .01f;
+            if (night != dim)
+            {
+                night = dim;
+                finish.SetFloat("_Light", dim ? .07f : 1f);
+                cord.startColor = cord.endColor = dim ? new Color(.27f,.32f,.04f) : new Color(.69f,1,.04f);
+            }
+        }
+
         void Start()
         {
             finish = spool.material;
+            _Lighting();
         }
 
         public override void OnPickup()
@@ -85,13 +97,6 @@ namespace Langley
 
         private void LateUpdate()
         {
-            bool dim = room.intensity < .01f;
-            if (night != dim)
-            {
-                night = dim;
-                finish.SetFloat("_Light", dim ? .07f : 1f);
-                cord.startColor = cord.endColor = dim ? new Color(.27f,.32f,.04f) : new Color(.69f,1,.04f);
-            }
             if (!held) return;
             VRCPlayerApi player = Networking.LocalPlayer;
             Vector3 hand = transform.position;

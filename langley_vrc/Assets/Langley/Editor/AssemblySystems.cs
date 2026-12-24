@@ -80,11 +80,46 @@ namespace Langley.Editor {
         Programs();
         var scene=EditorSceneManager.OpenScene(Scene);
         if(GameObject.Find(Group))throw new Exception("Already installed. Use Verify on an existing scene.");
-        ReadMeshes();Replace();Pickups();Systems();Details();
+        ReadMeshes();Replace();Pickups();Systems();Details();ConnectEvents();
         AssetDatabase.SaveAssets();
         EditorSceneManager.MarkSceneDirty(scene);
         if(!EditorSceneManager.SaveScene(scene))throw new Exception("Save failed");
         Verify();
+    }
+    static void ConnectEvents(){
+        var leads=Object.FindObjectsOfType<FlexLead>(true);
+        FlexLead For(Transform owner)=>leads.Single(l=>l.plug.parent==owner);
+        void Bind(UdonSharp.UdonSharpBehaviour listener){
+            UdonSharpEditorUtility.CopyProxyToUdon(listener);
+            EditorUtility.SetDirty(listener);
+            EditorUtility.SetDirty(UdonSharpEditorUtility.GetBackingUdonBehaviour(listener));
+        }
+        var desk=Object.FindObjectOfType<Workstation>();
+        desk.keyboardLead=For(desk.rig[0]);desk.mouseLead=For(desk.parts[1]);Bind(desk);
+        var portable=Object.FindObjectsOfType<Equipment>().Single(e=>e.mode==0);
+        portable.keyboardLead=For(portable.part);portable.mouseLead=For(portable.other);Bind(portable);
+        foreach(var lead in leads){
+            var tool=lead.plug.parent.GetComponent<RoomTool>();
+            if(tool){tool.lead=lead;Bind(tool);}
+            else if(lead!=desk.keyboardLead && lead!=desk.mouseLead && lead!=portable.keyboardLead && lead!=portable.mouseLead)
+                throw new Exception("Unbound cable "+lead.name+" "+lead.plug.parent.name);
+        }
+        var light=Object.FindObjectOfType<RoomLightSwitch>();
+        light.listeners=Object.FindObjectsOfType<UdonSharp.UdonSharpBehaviour>(true)
+            .Where(b=>b is OfficeChair || b is WindowHandle || b is Duvet || b is WallMirror || b is YoYo || b is Prism || b is WindowBlinds)
+            .Select(b=>UdonSharpEditorUtility.GetBackingUdonBehaviour(b)).ToArray();
+        if(light.listeners.Length<7 || light.listeners.Any(b=>!b))throw new Exception("Incomplete lighting listeners");
+        Bind(light);
+        Debug.Log("EVENT LINKS "+leads.Length+" cables, "+light.listeners.Length+" lighting");
+    }
+    public static void WireEvents(){
+        Programs();
+        var scene=EditorSceneManager.OpenScene(Scene);
+        ConnectEvents();
+        EditorSceneManager.MarkSceneDirty(scene);
+        if(!EditorSceneManager.SaveScene(scene))throw new Exception("Event wiring save failed");
+        AssetDatabase.SaveAssets();
+        Play();
     }
     public static void Verify(){
         var scene=EditorSceneManager.OpenScene(Scene);

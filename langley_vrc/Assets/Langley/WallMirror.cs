@@ -24,11 +24,22 @@ namespace Langley
         private bool dark;
         private int digits, straight;
 
+        public void _Lighting()
+        {
+            bool night = room.intensity < .01f;
+            if (night != dark)
+            {
+                dark = night;
+                ink.SetFloat("_Intensity", dark ? .03f : .55f);
+            }
+        }
+
         void Start()
         {
             water = ripple.material;
             glass = reflection.material;
             ink = button.material;
+            _Lighting();
             UpdateButton();
         }
 
@@ -126,12 +137,6 @@ namespace Langley
 
         public override void PostLateUpdate()
         {
-            bool night = room.intensity < .01f;
-            if (night != dark)
-            {
-                dark = night;
-                ink.SetFloat("_Intensity", dark ? .03f : .55f);
-            }
             if (sweeping)
             {
                 float t = Mathf.Clamp01((Time.time - started) / .94f);

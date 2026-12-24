@@ -176,6 +176,8 @@ namespace Langley.Editor
             mark.rotation = Quaternion.Euler(0,180,0);
             mark.localScale = new Vector3(box.size.x, box.size.y, 1);
             sim.button = mark.GetComponent<Renderer>();
+            // Only the ink is a button. The cloth uses a vertex-displaced simulation grid.
+            UdonSharpEditorUtility.GetBackingUdonBehaviour(sim).OutlineRenderers = new[] { sim.button };
             sim.spreadIcon = AssetDatabase.LoadAssetAtPath<Texture2D>(Root+"/Textures/DuvetSpread.png");
             sim.foldIcon = AssetDatabase.LoadAssetAtPath<Texture2D>(Root+"/Textures/DuvetFold.png");
             if (!sim.spreadIcon || !sim.foldIcon) throw new Exception("Missing duvet ink textures");

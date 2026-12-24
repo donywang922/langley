@@ -1,5 +1,6 @@
 Shader "Langley/DuvetFabric" {
  Properties {
+    _MovingDepth("Moving depth",2D)="black"{}
     _Rest ("Settled fold",2D)="black"{}
     _State ("Simulation",2D)="black"{}
     _Contact ("Mattress shadow",2D)="white"{}
@@ -12,6 +13,7 @@ Shader "Langley/DuvetFabric" {
    Cull Off
    CGINCLUDE
    #include "UnityCG.cginc"
+    #include "MovingShadow.cginc"
    #include "DuvetSurface.cginc"
    sampler2D _Crease, _Contact;
    float _Dusk;
@@ -104,7 +106,7 @@ Shader "Langley/DuvetFabric" {
        if(_Dusk>.5) lux=half3(.012,.012,.014)*(.32+saturate(dot(n,unit(float3(-1,.42,.39)))));
        half ao=(1-.61*i.details.y)*lerp(.57,1,smoothstep(.009,.112,i.details.z));
        half rim=pow(1-saturate(dot(v,n)),3);
-       return half4((albedo+.067*rim)*lux*ao,1);
+       return half4((albedo+.067*rim)*lux*ao*MovingShadow(i.world),1);
    }
    struct shadowData {
        float4 pos:SV_POSITION;

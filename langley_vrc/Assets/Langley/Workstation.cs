@@ -10,6 +10,21 @@ namespace Langley
     public class Workstation : UdonSharpBehaviour
     {
         public Transform[] rig, parts, keys;
+        public FlexLead keyboardLead, mouseLead;
+        private bool movingLeads, pending;
+        private void Queue()
+        {
+            if(pending)return;
+            pending=true;
+            SendCustomEventDelayedFrames(nameof(_AdvanceDesk),1);
+        }
+        private void TrackLeads(bool movingNow)
+        {
+            if(movingLeads==movingNow)return;
+            movingLeads=movingNow;
+            if(movingNow){keyboardLead.Begin();mouseLead.Begin();}
+            else{keyboardLead.End();if(!holdingMouse)mouseLead.End();}
+        }
         public Renderer display, videoScreen;
         public GameObject videoUI;
         public Animator videoControls;
@@ -50,6 +65,9 @@ namespace Langley
             }
             keyHome = new Vector3[25];
             for (int i=0;i<25;i++) keyHome[i]=keys[i].localPosition;
+            // While seated, the desk animation owns the ball pose every rendered frame.
+            // Rigidbody interpolation would restore an older physics pose over that animation.
+            sphere.interpolation = RigidbodyInterpolation.None;
             lcd = display.material;
             Place();
         }
@@ -74,6 +92,7 @@ namespace Langley
                     sphere.velocity = Vector3.zero;
                     sphere.angularVelocity = Vector3.zero;
                 }
+                sphere.interpolation = RigidbodyInterpolation.None;
                 sphere.isKinematic = true;
                 sphere.useGravity = false;
                 ball.transform.rotation = Quaternion.identity;
@@ -85,6 +104,7 @@ namespace Langley
             }
             if (page==0) poweredAt=Time.time;
             page = id;
+            Queue();
             bool video = page == 2;
             if (videoScreen.enabled && !video) videoPlayer.Stopped = true;
             videoScreen.enabled = video;
@@ -106,17 +126,24 @@ namespace Langley
 
         public void Lift(int id)
         {
-            if (id == 1) { holdingMouse = true; SelectPage(1); }
-            if (id == 4) holdingPen = true;
-            if (id == 5) { loose = true; contact = 0; sphere.isKinematic = !ball.IsHeld; sphere.useGravity = false; }
+            if (id == 1) { holdingMouse = true; mouseLead.Begin(); SelectPage(1); }
+            if (id == 4) { holdingPen = true; Queue(); }
+            if (id == 5)
+            {
+                loose = true;
+                contact = 0;
+                sphere.isKinematic = !ball.IsHeld;
+                sphere.useGravity = false;
+            }
         }
 
         public void Release(int id)
         {
-            if (id == 1) holdingMouse = false;
+            if (id == 1) { holdingMouse = false; if(!movingLeads)mouseLead.End(); }
             if (id == 4) holdingPen = drawing = writing = false;
             if (id == 5 && page == 5)
             {
+                sphere.interpolation = RigidbodyInterpolation.Interpolate;
                 sphere.isKinematic = false;
                 sphere.useGravity = true;
             }
@@ -167,7 +194,13 @@ namespace Langley
                 rig[6].position = home[6]+rig[3].position-home[3]+new Vector3(.014f*front,.023f*Mathf.Sin(front*Mathf.PI),.190f*front);
                 rig[6].rotation = Quaternion.identity;
             }
-            if (!loose) rig[7].position = home[7]+rig[4].position-home[4];
+            if (!loose)
+            {
+                Vector3 seat = rig[4].position + (home[7] - home[4]);
+                // Keep both poses current even on frames without a physics tick.
+                sphere.position = seat;
+                rig[7].position = seat;
+            }
             bool ready = travel>=4 && page==moving;
             stylus.pickupable = ready && page==4;
             tabletHit.size=new Vector3(.2f,.018f,ready && page==4 ? .119f : .197f);
@@ -188,6 +221,7 @@ namespace Langley
             if (page != 6 || travel < 4) return;
             pressure[key] = .22f;
             playing = true;
+            Queue();
             var source=voices[voice];
             source.Stop();
             source.pitch=Mathf.Pow(2f,(key-12)/12f);
@@ -284,11 +318,13 @@ namespace Langley
             ball.transform.Rotate(delta.x*1833,0,-delta.y*1833,Space.World);
         }
 
-        void Update()
+        public void _AdvanceDesk()
         {
+            pending=false;
             int target = page>=4 ? page : 0;
             if (travel<=1) moving=target;
             float goal = target==0 ? 0 : moving==target ? 4 : 1;
+            TrackLeads(goal!=travel);
             if (goal!=travel)
             {
                 travel=Mathf.MoveTowards(travel,goal,Time.deltaTime*3.65f);
@@ -297,6 +333,7 @@ namespace Langley
             if (playing) AnimateKeys();
             if (page==4 && holdingPen) Write();
             if (page==5 && travel==4 && !loose) Rub();
+            if (movingLeads || playing || (page==4 && holdingPen) || (page==5 && !loose))Queue();
         }
     }
 }

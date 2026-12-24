@@ -9,13 +9,24 @@ namespace Langley {
     public Vector3 origin;
     private Material wire;
     private Vector3 offset,velocity,last;
-    void Start(){wire=jacket.material;last=origin;}
-    void LateUpdate(){
+    private bool active, queued;
+    void Start(){wire=jacket.material;last=origin;Queue();}
+    public void Begin(){active=true;Queue();}
+    public void End(){active=false;Queue();}
+    private void Queue(){
+        if(queued)return;
+        queued=true;
+        SendCustomEventDelayedFrames(nameof(_Follow),1,VRC.Udon.Common.Enums.EventTiming.LateUpdate);
+    }
+    public void _Follow(){
+        queued=false;
+        if(active)Queue();
         Vector3 p=plug.position;
         Vector3 delta=p-origin;
         if((p-last).sqrMagnitude<1e-10f && offset.sqrMagnitude<1e-8f && velocity.sqrMagnitude<1e-8f)return;
-        wire.SetVector("_Delta",delta);
+        if(p!=last)wire.SetVector("_Delta",delta);
         if(soft){
+            Queue();
             float dt=Mathf.Min(Time.deltaTime,.03f);
             velocity-=Vector3.ClampMagnitude(p-last,.15f)*6;
             velocity-=dt*(offset*110+velocity*10);

@@ -23,11 +23,11 @@ namespace Langley
         {
             solver.SetVector("_Inertia", Vector4.zero);
             motion.Initialize();
-            SetLighting();
+            _Lighting();
             AlignGrip();
         }
 
-        private void SetLighting()
+        public void _Lighting()
         {
             dark = room.intensity < .01f;
             finish.SetFloat("_Light", dark ? .07f : 1);
@@ -113,7 +113,6 @@ namespace Langley
 
         public override void PostLateUpdate()
         {
-            if (dark != (room.intensity < .01f)) SetLighting();
             if (!held && wake <= 0) return;
             float dt = Mathf.Clamp(Time.deltaTime, .003f, .04f);
             Vector3 start = carriage.position;

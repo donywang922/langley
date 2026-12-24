@@ -2,6 +2,7 @@ Shader "Langley/CarpetPOM"
 {
     Properties
     {
+    _MovingDepth("Moving depth",2D)="black"{}
         _Color ("Color", Color) = (1, 1, 1, 1)
         _MainTex ("Albedo (RGB)", 2D) = "white" {}
         _BumpMap ("Normal Map", 2D) = "bump" {}
@@ -31,6 +32,7 @@ Shader "Langley/CarpetPOM"
         #pragma target 3.5
 
         #include "UnityCG.cginc"
+    #include "MovingShadow.cginc"
 
         sampler2D _MainTex;
         sampler2D _BumpMap;
@@ -141,6 +143,14 @@ Shader "Langley/CarpetPOM"
             float avgComp = 1.0 + _CavityAO * 0.35 * fade + _MicroShadow * 0.12 * fade;
 
             o.Albedo = saturate(albedo.rgb * cavity * microShadow * avgComp + sheen * albedo.rgb * 0.85);
+            #if !defined(UNITY_PASS_META)
+            o.Albedo*=MovingShadow(IN.worldPos);
+            // Ground contact for the 50 x 40 cm carton, rotated 12 degrees.
+            float2 offset=IN.worldPos.xz-float2(1.630,3.220);
+            float2 localXZ=mul(float2x2(.978148,-.207912,.207912,.978148),offset);
+            float edge=length(max(abs(localXZ)-float2(.25,.20),0));
+            o.Albedo*=1-.32*(1-smoothstep(0,.034,edge))-.16*(1-smoothstep(0,.14,edge));
+            #endif
             o.Normal = normalTS;
             o.Metallic = _Metallic;
             o.Smoothness = _Glossiness;

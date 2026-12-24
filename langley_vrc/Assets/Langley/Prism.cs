@@ -18,8 +18,11 @@ namespace Langley
         private Quaternion rotation;
         private float nextCheck, target, power = 1;
 
+        private bool dark;
+        public void _Lighting(){dark=room && room.intensity<.01f;}
         void Start()
         {
+            _Lighting();
             home = transform.position;
             rotation = transform.rotation;
             surface = glass.material;
@@ -34,7 +37,7 @@ namespace Langley
                 body.angularVelocity = Vector3.zero;
                 transform.SetPositionAndRotation(home, rotation);
             }
-            if (room && room.intensity < .01f)
+            if (dark)
             {
                 if (power != 0) ApplyLight(0);
                 nextCheck = 0;

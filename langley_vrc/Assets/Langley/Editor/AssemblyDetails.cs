@@ -10,11 +10,25 @@ using Object=UnityEngine.Object;
 
 namespace Langley.Editor {
  public static partial class AssemblySetup {
-    static void Details(){
+    static void SwitchSound(){
         var light=Object.FindObjectOfType<RoomLightSwitch>();
-        light.click=light.GetComponent<AudioSource>()??Audio(light.transform,1.6f);
+        light.click=light.GetComponent<AudioSource>();
+        if(!light.click)light.click=Audio(light.transform,1.6f);
         light.onSound=Clip("LightSwitch_On_01");light.offSound=Clip("LightSwitch_Off_01");
         UdonSharpEditorUtility.CopyProxyToUdon(light);
+        Record(light);Record(UdonSharpEditorUtility.GetBackingUdonBehaviour(light));
+    }
+    public static void VerifyAndPlay(){
+        var scene=EditorSceneManager.OpenScene(Scene);
+        SwitchSound();
+        EditorSceneManager.MarkSceneDirty(scene);
+        if(!EditorSceneManager.SaveScene(scene))throw new Exception("Saving switch failed");
+        CheckLighting();
+        Shader.SetGlobalFloat("_UdonLangleyNight",0);
+        Play();
+    }
+    static void Details(){
+        SwitchSound();
         var sensor=GameObject.Find("Optical sensor");
         if(sensor)sensor.transform.localRotation=Quaternion.Euler(0,-164,0)*Quaternion.Euler(-90,0,0);
         var meter=tools["Meter"];

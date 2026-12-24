@@ -1,6 +1,7 @@
 using UnityEngine;
 using UdonSharp;
 using VRC.SDKBase;
+using VRC.Udon.Common.Enums;
 
 namespace Langley {
  [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
@@ -22,8 +23,10 @@ namespace Langley {
     [HideInInspector] public bool held;
     [HideInInspector] public RoomTool attached;
     [HideInInspector] public int side;
-    private bool pressing, latch, open, touched, lostPin, pulled, worn;
-    private float progress, since, lockUntil, wheel, flash, wearTime;
+    private bool pressing, latch, open, touched, lostPin, worn;
+    [HideInInspector] public bool pulled;
+    [HideInInspector] public float since;
+    private float progress, lockUntil, wheel, flash, wearTime;
     private Vector3 prior, swing, velocity;
     private Vector3 previousPoint, releaseVelocity, releaseSpin;
     private Quaternion previousRotation;
@@ -66,7 +69,8 @@ namespace Langley {
         float dt=Mathf.Min(.032f,Time.deltaTime);
         Vector3 delta=transform.position-prior;
         prior=transform.position;
-        if(!held && lift==0 && swing.sqrMagnitude<.000001f && velocity.sqrMagnitude<.000001f)return;
+        if(!held && lift==0){swing=velocity=Vector3.zero;return;}
+        animating=true;
         lift=Mathf.MoveTowards(lift,held?1:0,dt*4);
         velocity-=Vector3.ClampMagnitude(delta,.08f)*7;
         velocity-=(swing*65+velocity*6)*dt;
@@ -103,6 +107,9 @@ namespace Langley {
         prior=rest;
     }
     public override void OnPickup(){
+        Wake();
+        WakeParts();
+        if(lead)lead.Begin();
         held=true;
         prior=transform.position;
         since=Time.time;
@@ -122,6 +129,9 @@ namespace Langley {
         }else Freeze(true);
     }
     public override void OnDrop(){
+        Wake();
+        WakeParts();
+        if(lead)lead.End();
         held=false;
         pressing=false;
         if(kind=="Quest" && worn)return;
@@ -144,6 +154,7 @@ namespace Langley {
     }
     public void Seat(){
         if(!socket)return;
+        Wake();WakeParts();
         pulled=false;
         if(held)grip.Drop();
         docked=true;
@@ -156,6 +167,7 @@ namespace Langley {
     }
     public void Eject(){
         if(!docked)return;
+        Wake();WakeParts();
         docked=false;
         pulled=false;
         grip.pickupable=true;
@@ -218,6 +230,7 @@ namespace Langley {
             attached=m;side=face;
             GetComponent<Collider>().isTrigger=true;
             Freeze(true);
+            transform.SetPositionAndRotation(m.transform.position+m.transform.up*(side*.0092f),m.transform.rotation);
             break;
         }
     }
@@ -245,9 +258,75 @@ namespace Langley {
         }
         return Mathf.Clamp01(value);
     }
-    private void LateUpdate(){
+    // A pending callback belongs to this pickup, even across a quick drop/regrab.
+    private bool queued, watching, animating, handContact, hasAction;
+    public FlexLead lead;
+    private void Start(){
+        hasAction=moving || socket || magnet || spot || lamp || overlay;
+        handContact=kind=="Dragon" && Utilities.IsValid(Networking.LocalPlayer) && Networking.LocalPlayer.IsUserInVR();
+        if(handContact || spot)Wake();
+    }
+    public void Wake(){
+        if(queued)return;
+        queued=true;
+        SendCustomEventDelayedFrames(nameof(_Tick),1,EventTiming.LateUpdate);
+    }
+    private void WakeParts(){
+        if(insert && insert.gameObject.activeInHierarchy){
+            insert.Wake();
+            if(insert.insert)insert.insert.Wake();
+        }
+        if(magnet) for(int i=0;i<magnets.Length;i++)magnets[i].Wake();
+    }
+    private bool InMotion(RoomTool tool){
+        return tool.held || (!tool.body.isKinematic && !tool.body.IsSleeping());
+    }
+    private bool Following(){
+        // The longest stack is three pieces. A stationary middle piece can
+        // still be driven by the handle at the other end.
+        if(socket && (docked || !pulled)){
+            if(!docked && Time.time-since<.2f)return true;
+            if(InMotion(support))return true;
+            if(support.socket && (support.docked || !support.pulled)){
+                if(!support.docked && Time.time-support.since<.2f)return true;
+                return InMotion(support.support);
+            }
+        }
+        if(attached)return InMotion(attached) || (attached.attached && InMotion(attached.attached));
+        // A loose sleeping magnet/insert must still notice the other half being brought to it.
+        if(!body.isKinematic){
+            if(socket && kind!="Caliper" && (InMotion(support) || (support.docked && support.support && InMotion(support.support))))return true;
+            if(magnet)for(int i=0;i<magnets.Length;i++)if(magnets[i]!=this && InMotion(magnets[i]))return true;
+        }
+        return false;
+    }
+    public void _Watch(){
+        watching=false;
+        if(!gameObject.activeInHierarchy || queued)return;
+        if(spot){nextRay=0;Focus();}
+        if(!body.isKinematic){
+            if(transform.position.y<-.45f){Home();return;}
+            if(!body.IsSleeping()){Wake();WakeParts();return;}
+        }
+        Watch();
+    }
+    private void Watch(){
+        if(watching || (!spot && body.isKinematic))return;
+        watching=true;
+        SendCustomEventDelayedSeconds(nameof(_Watch),.3f);
+    }
+    public void _Tick(){
+        queued=false;
+        if(!gameObject.activeInHierarchy)return;
+        animating=false;
         if(held && throwable)SampleMotion();
-        if(!held && transform.position.y<-.45f)Home();
+        if(!held && !body.isKinematic && transform.position.y<-.45f)Home();
+        if(hasAction)Animate();
+        if(held || worn || animating || handContact || (!body.isKinematic && !body.IsSleeping()) ||
+           ((socket || magnet) && Following()))Wake();
+        else Watch();
+    }
+    private void Animate(){
         if(magnet){Attraction();return;}
         if(socket && !held){
             if(docked){
@@ -262,13 +341,15 @@ namespace Langley {
         if(kind=="Tracker" || kind=="Meter"){
             bool on=held&&pressing;
             if(kind=="Tracker")on=on && Time.time% .6f<.28f;
-            if(lamp && (on || flash>0)){lamp.material.SetFloat("_On",on?1:0);flash=on?1:0;}
+            if(lamp && on!=(flash>0)){lamp.material.SetFloat("_On",on?1:0);flash=on?1:0;}
         }
         if(spot){Focus();return;}
         if(kind=="Pouch"||kind=="Meter"){Swing();return;}
         if(!moving || kind=="Pins")return;
         if(!held && progress==0 && kind!="Dragon" && kind!="Case" && kind!="Swatch")return;
-        float goal=kind=="Case"?(open?1:0):Depth();
+        if(kind=="Case" && progress==(open?1:0))return;
+        if(kind=="Swatch" && progress==wheel)return;
+        float goal=kind=="Case"?(open?1:0):kind=="Swatch"?wheel:Depth();
         if(kind=="Dragon" && !held && Utilities.IsValid(Networking.LocalPlayer)){
             Vector3 top=transform.position+transform.up*.056f;
             var player=Networking.LocalPlayer;
@@ -290,7 +371,9 @@ namespace Langley {
         if(kind=="Crimper" && (int)(progress*5)>(int)(old*5))Play(down);
         if(kind=="Swatch")progress=Mathf.MoveTowards(old,wheel,Time.deltaTime*260);
         
-        if(kind=="TI84"){
+        animating=progress!=goal;
+        if(old==progress && (kind!="Melon" || progress==0))return;
+        if(kind=="TI84" && (old<.5f)!=(progress<.5f)){
             if(old<.5f && progress>=.5f)lamp.material.SetFloat("_Begin",Time.time);
             lamp.material.SetFloat("_On",progress>=.5f?1:0);
         }

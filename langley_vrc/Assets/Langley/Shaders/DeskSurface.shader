@@ -123,5 +123,6 @@ Shader "Langley/DeskSurface" {
    }
    ENDCG
   }
+  UsePass "Legacy Shaders/VertexLit/SHADOWCASTER"
  }
 }

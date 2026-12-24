@@ -27,10 +27,15 @@ namespace Langley
         private Vector3[] watched = new Vector3[20];
         private bool nearby, localWasNear;
 
+        public void _Lighting(){
+            if(cloth)cloth.SetFloat("_Dusk",room.intensity<.01f ? 1 : 0);
+        }
+
         void Start()
         {
             origin=transform.position;
             cloth=cover.material;
+            _Lighting();
             solver.SetTexture("_Rest",cloth.GetTexture("_Rest"));
             solver.SetTexture("_Above",above.targetTexture);
             solver.SetTexture("_Below",below.targetTexture);
@@ -115,6 +120,7 @@ namespace Langley
 
         private void FindVisitor()
         {
+            if(VRCPlayerApi.GetPlayerCount()==1 && !Utilities.IsValid(visitor)){searchAt=Time.time+.35f;return;}
             VRCPlayerApi.GetPlayers(players);
             var last=visitor;
             visitor=null;
@@ -166,7 +172,8 @@ namespace Langley
         {
             var me=Networking.LocalPlayer;
             if(!Utilities.IsValid(me) || !Utilities.IsValid(cloth)) return;
-            cloth.SetFloat("_Dusk",room.intensity<.01f ? 1 : 0);
+            // Pose polling runs at 15 Hz. No per-frame tracking reads while asleep.
+            if(Time.time>wake && Time.time<watchAt && Time.time<searchAt)return;
             if(Time.time>=searchAt) FindVisitor();
             var eyes=me.GetTrackingData(VRCPlayerApi.TrackingDataType.Head);
             bool near=Vector3.Distance(eyes.position,origin)<3.4f;

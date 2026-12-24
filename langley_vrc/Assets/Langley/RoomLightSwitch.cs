@@ -14,6 +14,7 @@ namespace Langley
         public float litReflection, deskReflection;
         public AudioSource click;
         public AudioClip offSound,onSound;
+        public VRC.Udon.UdonBehaviour[] listeners;
         private bool lightsOff;
 
         public override void Interact()
@@ -26,6 +27,7 @@ namespace Langley
             if (deskProbe) deskProbe.intensity = lightsOff ? 0f : deskReflection;
             for (int i = 0; i < surfaces.Length; i++)
                 surfaces[i].sharedMaterial = lightsOff ? dark[i] : lit[i];
+            if(listeners!=null)foreach(var target in listeners)target.SendCustomEvent("_Lighting");
         }
     }
 }

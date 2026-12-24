@@ -23,6 +23,7 @@ namespace Langley
         private void Start()
         {
             moving.SetFloat("_Lift", 0);
+            _Lighting();
             Align();
         }
 
@@ -70,22 +71,30 @@ namespace Langley
                 {
                     height = target;
                     moving.SetFloat("_Lift", height);
-
+                    _Lighting();
                     Sound();
                 }
             }
+        }
 
+        public void _Lighting()
+        {
             // The room switch replaces shared materials. Preserve its current choice
             // and reuse both baked atlases on the moving slats without a second mesh.
             if (height == 0)
             {
+                if (blades.gameObject.layer == 23) blades.gameObject.layer = 0;
                 if (blades.sharedMaterial == moving)
+                {
                     blades.sharedMaterial = moving.GetFloat("_Dark") > .5f ? night : day;
+                }
                 return;
             }
             if (blades.sharedMaterial != moving)
             {
                 moving.SetFloat("_Dark", blades.sharedMaterial == night ? 1 : 0);
+                // Only the lifted slats need the depth camera. The resting position is baked.
+                blades.gameObject.layer = 23;
                 blades.sharedMaterial = moving;
             }
         }
