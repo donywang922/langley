@@ -1,6 +1,8 @@
 # Unity 场景模型清单
 
-核对对象：[LangleyRoom.unity](langley_vrc/Assets/Langley/LangleyRoom.unity)（存档时间 2026-12-24 06:12:01）。只读解析场景 YAML、Prefab 与模型导入结果，未修改场景。
+当前场景见 [LangleyRoom_Unified.unity](langley_vrc/Assets/LangleyUnified/Scenes/LangleyRoom_Unified.unity)，目录见 [Unity 工程说明](langley_vrc/README.md)。以下数据保留旧场景的统计口径。
+
+核对对象为已归档的 LangleyRoom.unity（存档时间 2026-12-24 06:12:01）。只读解析场景 YAML、Prefab 与模型导入结果，未修改场景。
 
 ## 口径与总量
 

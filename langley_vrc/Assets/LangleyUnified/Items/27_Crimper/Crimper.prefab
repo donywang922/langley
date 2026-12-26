@@ -30,7 +30,6 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 9093482313349795258}
-  - {fileID: 8921156760604869861}
   m_Father: {fileID: 7584614736773099822}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2978432871786202632
@@ -60,11 +59,11 @@ Transform:
   m_GameObject: {fileID: 2978432871786202632}
   serializedVersion: 2
   m_LocalRotation: {x: 0.7071068, y: -0, z: -0, w: 0.7071067}
-  m_LocalPosition: {x: -0.0000087320805, y: 0.000015318394, z: 0.00000023841858}
+  m_LocalPosition: {x: -0.06037952, y: 0.014450729, z: -0.005186796}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 5302647736171002531}
+  m_Father: {fileID: 6034019340697120399}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!33 &3502169345408347627
 MeshFilter:
@@ -271,7 +270,7 @@ Transform:
   m_GameObject: {fileID: 5201192038162902106}
   serializedVersion: 2
   m_LocalRotation: {x: 0.7071068, y: -0, z: -0, w: 0.7071067}
-  m_LocalPosition: {x: -0.0000087320805, y: 0.000015318394, z: 0.00000023841858}
+  m_LocalPosition: {x: -0.04225526, y: 0.010354154, z: -0.013622449}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -305,8 +304,8 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 2d36ac4db284d4d418c704c290ae1fb8, type: 2}
   - {fileID: 2100000, guid: 8626ddd028fe5e2448b9338d6861ce7b, type: 2}
+  - {fileID: 2100000, guid: 2d36ac4db284d4d418c704c290ae1fb8, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -467,9 +466,7 @@ GameObject:
   - component: {fileID: 7584614736773099822}
   - component: {fileID: 7648621610407344454}
   - component: {fileID: 8873484027467278398}
-  - component: {fileID: 7804958241142582473}
   - component: {fileID: 6861241975386983472}
-  - component: {fileID: 1011982926048777712}
   - component: {fileID: 1655946128501818777}
   - component: {fileID: 6846614281955216037}
   - component: {fileID: 3882698916993026893}
@@ -560,102 +557,6 @@ MonoBehaviour:
   pickupable: 1
   proximity: 1.4
   version: 1
---- !u!82 &7804958241142582473
-AudioSource:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5495570373608230488}
-  m_Enabled: 1
-  serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
-  m_audioClip: {fileID: 0}
-  m_PlayOnAwake: 0
-  m_Volume: 0.39
-  m_Pitch: 1
-  Loop: 0
-  Mute: 0
-  Spatialize: 1
-  SpatializePostEffects: 0
-  Priority: 128
-  DopplerLevel: 1
-  MinDistance: 0.13
-  MaxDistance: 0.9
-  Pan2D: 0
-  rolloffMode: 1
-  BypassEffects: 0
-  BypassListenerEffects: 0
-  BypassReverbZones: 0
-  rolloffCustomCurve:
-    serializedVersion: 2
-    m_Curve:
-    - serializedVersion: 3
-      time: 0
-      value: 1
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0.33333334
-      outWeight: 0.33333334
-    - serializedVersion: 3
-      time: 1
-      value: 0
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0.33333334
-      outWeight: 0.33333334
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
-  panLevelCustomCurve:
-    serializedVersion: 2
-    m_Curve:
-    - serializedVersion: 3
-      time: 0
-      value: 1
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0.33333334
-      outWeight: 0.33333334
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
-  spreadCustomCurve:
-    serializedVersion: 2
-    m_Curve:
-    - serializedVersion: 3
-      time: 0
-      value: 0
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0.33333334
-      outWeight: 0.33333334
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
-  reverbZoneMixCustomCurve:
-    serializedVersion: 2
-    m_Curve:
-    - serializedVersion: 3
-      time: 0
-      value: 1
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0.33333334
-      outWeight: 0.33333334
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
 --- !u!64 &6861241975386983472
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -678,24 +579,6 @@ MeshCollider:
   m_Convex: 1
   m_CookingOptions: 30
   m_Mesh: {fileID: 4300000, guid: afd1f6b3942949b4c80345b7398ffd75, type: 2}
---- !u!114 &1011982926048777712
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5495570373608230488}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: -617992517, guid: 661092b4961be7145bfbe56e1e62337b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  Gain: 10
-  Far: 80
-  Near: 0
-  VolumetricRadius: 0
-  EnableSpatialization: 1
-  UseAudioSourceVolumeCurve: 0
 --- !u!95 &1655946128501818777
 Animator:
   serializedVersion: 5
@@ -810,6 +693,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 8921156760604869861}
   - {fileID: 6895425761158662331}
   m_Father: {fileID: 7584614736773099822}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -840,7 +724,7 @@ Transform:
   m_GameObject: {fileID: 9205799429661970120}
   serializedVersion: 2
   m_LocalRotation: {x: 0.7071068, y: -0, z: -0, w: 0.7071067}
-  m_LocalPosition: {x: -0.0000087320805, y: 0.000015318394, z: 0.00000023841858}
+  m_LocalPosition: {x: -0.025354894, y: 0.014553931, z: 0.0040693316}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -874,8 +758,8 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 2d36ac4db284d4d418c704c290ae1fb8, type: 2}
   - {fileID: 2100000, guid: 8626ddd028fe5e2448b9338d6861ce7b, type: 2}
+  - {fileID: 2100000, guid: 2d36ac4db284d4d418c704c290ae1fb8, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

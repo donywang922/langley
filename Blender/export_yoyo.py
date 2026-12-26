@@ -5,7 +5,7 @@ import bmesh
 import bpy
 
 here = Path(__file__).resolve().parent
-assets = here.parent / "langley_vrc/Assets/Langley"
+assets = here.parent / "langley_vrc/Assets/LangleyUnified/Shared/RoomModels"
 bpy.ops.wm.open_mainfile(filepath=str(here / "房间设备/溜溜球_LeShare X3.blend"))
 obj = bpy.data.objects["YoYo_LeShare_X3"]
 mesh = obj.data

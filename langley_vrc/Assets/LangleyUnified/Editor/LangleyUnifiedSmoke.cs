@@ -12,7 +12,7 @@ namespace Langley.Unified.Editor
     public static class LangleyUnifiedSmoke
     {
         private const string TestKey = "LangleyUnified.PlaySmoke";
-        private const string ScenePath = "Assets/LangleyUnified/LangleyRoom_Unified.unity";
+        private const string ScenePath = "Assets/LangleyUnified/Scenes/LangleyRoom_Unified.unity";
         private static int step;
         private static float next;
         private static double limit;
@@ -20,63 +20,9 @@ namespace Langley.Unified.Editor
         public static void RunPlaySmoke()
         {
             if (!Application.isBatchMode) throw new Exception("Batch only");
-            // Fix Crimper_Unified Latched -> Releasing directly on release (Analog < 0.25), matching real SN-58B ratcheting crimper!
-            var crimperCtrl = AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>("Assets/LangleyUnified/Items/27_Crimper/Crimper_Unified.controller");
-            if (crimperCtrl && crimperCtrl.layers.Length > 0)
-            {
-                var sm = crimperCtrl.layers[0].stateMachine;
-                UnityEditor.Animations.AnimatorState stLatched = null, stRelease = null, stReady = null;
-                foreach (var cs in sm.states)
-                {
-                    if (cs.state.name == "Latched") stLatched = cs.state;
-                    else if (cs.state.name == "Releasing") stRelease = cs.state;
-                    else if (cs.state.name == "LatchedReady") stReady = cs.state;
-                }
-                if (stLatched != null && stRelease != null && stReady != null)
-                {
-                    foreach (var tr in stLatched.transitions.ToArray()) stLatched.RemoveTransition(tr);
-                    var tRel = stLatched.AddTransition(stRelease);
-                    tRel.hasExitTime = false;
-                    tRel.duration = 0.02f;
-                    tRel.AddCondition(UnityEditor.Animations.AnimatorConditionMode.Less, 0.25f, "Analog");
-                    sm.RemoveState(stReady);
-                    EditorUtility.SetDirty(crimperCtrl);
-                    AssetDatabase.SaveAssets();
-                    Debug.Log("[LangleyUnifiedSmoke] Updated Crimper_Unified Latched -> Releasing on release.");
-                }
-            }
-
             EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-            // Render final post-reorganization verification shots (SewingDesk floor + RouterGreenLED + Day overview)
-            RenderFinalChecks();
             SessionState.SetBool(TestKey, true);
             EditorApplication.isPlaying = true;
-        }
-
-        private static void RenderFinalChecks()
-        {
-            string outFull = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "..", "../.work/unity_pipeline/final_checks"));
-            System.IO.Directory.CreateDirectory(outFull);
-            Shader.SetGlobalFloat("_UdonLangleyNight", 0f);
-            Shot(System.IO.Path.Combine(outFull, "final_01_overview_day.png"), new Vector3(2.85f, 1.55f, 3.30f), new Vector3(0.95f, 0.72f, 1.05f), 58f);
-            Shot(System.IO.Path.Combine(outFull, "final_02_sewing_floor.png"), new Vector3(1.05f, 0.72f, 2.98f), new Vector3(0.32f, 0.18f, 2.48f), 48f);
-            Debug.Log("[LangleyUnifiedSmoke] FINAL_SHOTS_SAVED");
-        }
-
-        private static void Shot(string path, Vector3 pos, Vector3 target, float fov)
-        {
-            var go = new GameObject("_FinalShotCam");
-            var cam = go.AddComponent<Camera>();
-            cam.transform.position = pos; cam.transform.LookAt(target);
-            cam.fieldOfView = fov; cam.nearClipPlane = 0.03f; cam.farClipPlane = 30f;
-            var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32);
-            cam.targetTexture = rt; cam.Render();
-            RenderTexture.active = rt;
-            var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
-            tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); tex.Apply();
-            System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
-            RenderTexture.active = null; cam.targetTexture = null;
-            UnityEngine.Object.DestroyImmediate(tex); UnityEngine.Object.DestroyImmediate(rt); UnityEngine.Object.DestroyImmediate(go);
         }
 
         [InitializeOnLoadMethod]
@@ -133,6 +79,42 @@ namespace Langley.Unified.Editor
                     return cur;
                 }
                 UdonBehaviour B(string path) => T(path).GetComponent<UdonBehaviour>();
+                Color Cable(int row, int column)
+                {
+                    var state = (RenderTexture)T("Cable_手柄/Part0").GetComponent<Renderer>().sharedMaterial.GetTexture("_State");
+                    var old = RenderTexture.active;
+                    var tex = new Texture2D(24,8,TextureFormat.RGBAFloat,false,true);
+                    try
+                    {
+                        RenderTexture.active = state;
+                        tex.ReadPixels(new Rect(0,0,24,8),0,0);
+                        var value = tex.GetPixel(column,row);
+                        Debug.Log($"[LangleyUnifiedSmoke] cord {row} {column} {value:F5}");
+                        return value;
+                    }
+                    finally { RenderTexture.active = old; UnityEngine.Object.DestroyImmediate(tex); }
+                }
+                Vector3 CordPoint(int row, int column)
+                {
+                    var p = Cable(row, column);
+                    return new Vector3(p.r, p.g, p.b);
+                }
+                void CheckPlug(int row, Transform socket)
+                {
+                    var axis = CordPoint(row,22) - CordPoint(row,23);
+                    Check(axis.magnitude > .01f && Vector3.Angle(axis, socket.forward) < 1f, "cord outlet " + row);
+                }
+                // A scripted pickup has no tracked hand to update the kinematic body.
+                // Keep PhysX in sync when leaving a constraint between editor ticks.
+                void PlaceForDrop(string name, Vector3 position)
+                {
+                    var target = T(name);
+                    var rb = target.GetComponent<Rigidbody>();
+                    rb.position = position;
+                    rb.rotation = Quaternion.identity;
+                    target.SetPositionAndRotation(position, Quaternion.identity);
+                    Physics.SyncTransforms();
+                }
                 void DoPickup(string path) { foreach (var u in T(path).GetComponents<UdonBehaviour>()) u.OnPickup(); }
                 void DoDrop(string path) { foreach (var u in T(path).GetComponents<UdonBehaviour>()) u.OnDrop(); }
                 void DoUseDown(string path) { foreach (var u in T(path).GetComponents<UdonBehaviour>()) u.OnPickupUseDown(); }
@@ -251,7 +233,7 @@ namespace Langley.Unified.Editor
                             && T("Gemini/Gemini Depth").GetComponent<Camera>().enabled, "notebook+gemini rgb+depth");
                         var nbMat = T("Notebook/Lid/Part11").GetComponent<Renderer>().material;
                         Check(nbMat.GetFloat("_On") > 0.5f && nbMat.GetVector("_ImuAccel").magnitude > 5f, "orbbec 4-panel on+imu");
-                        Check(T("Unfold").gameObject.activeSelf && !T("Portable").gameObject.activeSelf, "dell unfold debian");
+                        Check(T("DebianScreen").gameObject.activeSelf && T("PortableMonitor_Display").localPosition.z < 0f, "dell unfold debian");
                         B("Notebook").Interact();
                         B("Dell accessories").Interact();
                         // TI84 + Brother + Night Light Switch
@@ -270,10 +252,21 @@ namespace Langley.Unified.Editor
                         float tiOn = tiMpb.GetFloat("_On");
                         float tiProg = tiMpb.GetFloat("_Progress");
                         Check(T("TI84/Part10").localPosition.z < -0.1f && tiOn > 0.5f && tiProg > 0.01f, $"ti84 slide+lcd z={T("TI84/Part10").localPosition.z:F3} on={tiOn:F2} prog={tiProg:F2}");
-                        var brMat = T("Brother/Part21").GetComponent<Renderer>().material;
-                        bool brLit = (brMat.HasProperty("_EmissionColor") && brMat.GetColor("_EmissionColor").b > 0.4f)
-                                  || (brMat.HasProperty("_On") && brMat.GetFloat("_On") > 0.5f);
-                        Check(brLit, "brother lcd");
+                        var brMpb = new MaterialPropertyBlock();
+                        T("Brother/Part1/SewingMachine_Brother_HC3010.002").GetComponent<Renderer>().GetPropertyBlock(brMpb);
+                        Check(brMpb.GetColor("_EmissionColor").r > 0.8f, "brother lcd+led3");
+                        // Infrared subtle night red glow: on when room lights off & resting, off when picked up!
+                        var irRen = T("Infrared/Part0/Visual_m33/m33").GetComponent<Renderer>();
+                        var irMpb = new MaterialPropertyBlock();
+                        irRen.GetPropertyBlock(irMpb);
+                        Check(irMpb.GetColor("_EmissionColor").r > 0.1f, "infrared night red glow on");
+                        var irUdon = T("Infrared").GetComponents<UdonBehaviour>();
+                        foreach (var u in irUdon) u.SendCustomEvent("OnPickup");
+                        irRen.GetPropertyBlock(irMpb);
+                        Check(irMpb.GetColor("_EmissionColor").r < 0.01f, "infrared red glow off on pickup");
+                        foreach (var u in irUdon) u.SendCustomEvent("OnDrop");
+                        irRen.GetPropertyBlock(irMpb);
+                        Check(irMpb.GetColor("_EmissionColor").r > 0.1f, "infrared red glow restored on drop");
                         // Test clickable Sewing Pedal!
                         B("Pedal").Interact();
                         Check((bool)B("Brother/Machine power").GetProgramVariable("clickPushed"), "sewing pedal clickable toggle on");
@@ -303,23 +296,28 @@ namespace Langley.Unified.Editor
                     {
                         Check(B("Odd").GetProgramVariable("attached") != null && B("SquareMag").GetProgramVariable("attached") != null, "magnet stack");
                         Check(Vector3.Distance(T("Odd").position, T("SquareMag").position) > 0.008f, "magnet no overlap");
+                        // Let the newly enabled UdonBehaviour receive OnEnable before checking the player.
+                        ClickDesk(3);
                         // FlexLead cable
                         B("Gamepad").OnPickup(); T("Gamepad").position += Vector3.up * 0.25f;
                         break;
                     }
                     case 10:
                     {
-                        Check(T("Cable_手柄/Part0").GetComponent<Renderer>().sharedMaterial.GetVector("_Delta").y > 0.23f, "flexlead stretch");
+                        var padTip = Cable(0,23);
+                        Check(padTip.a > .99f && Mathf.Abs(padTip.g - 1.00234f) < .004f, "gamepad GPU endpoint");
+                        Check(Cable(0,12).g > 0f, "gamepad Verlet integration");
+                        CheckPlug(0,T("Gamepad/Anchor 手柄"));
                         B("Gamepad").OnDrop();
                         B("Brother/Machine power").Interact();
                         Check(!T("Gemini/Gemini RGB").GetComponent<Camera>().enabled && !T("Gemini/Gemini Depth").GetComponent<Camera>().enabled, "gemini rgb+depth off");
                         // Test Music Player (Page 3): World-Space UI active + draggable Slider seek + Play/Pause!
-                        ClickDesk(3);
-                        var musSrc = (AudioSource)desk.GetProgramVariable("musicSource");
-                        var musUi = (GameObject)desk.GetProgramVariable("musicUI");
+                        var musUiComp = (Component)desk.GetProgramVariable("musicUI");
+                        var musUi = musUiComp ? musUiComp.gameObject : null;
+                        var musUdon = musUi ? musUi.GetComponent<UdonBehaviour>() : null;
+                        var musSrc = musUdon ? (AudioSource)musUdon.GetProgramVariable("musicSource") : null;
                         Check(musUi && musUi.activeInHierarchy && musSrc && musSrc.isPlaying, "music player UI active + Rimmas playing");
                         var musSlider = musUi.GetComponentInChildren<UnityEngine.UI.Slider>(true);
-                        var musUdon = musUi.GetComponent<UdonBehaviour>();
                         Check(musSlider && musUdon, "music player UI slider+udon present");
                         musSlider.value = 0.5f;
                         musUdon.SendCustomEvent("OnSeekChanged");
@@ -334,6 +332,7 @@ namespace Langley.Unified.Editor
                         Check(T("Bed wall mirror/Reflection").gameObject.activeInHierarchy && (bool)mirBtn.GetProgramVariable("sweeping"), "mirror sweep animation active");
                         // Meter toggle switch (pure Animator) + pendulum + Workstation MIDI (Page 6 stops music & deploys MiniLab)
                         DoPickup("Meter"); DoUseDown("Meter");
+                        T("Meter").position += new Vector3(.44f,.38f,.07f);
                         ClickDesk(6);
                         Check(!musSrc.isPlaying && !musUi.activeInHierarchy, "music stops & UI hides on MIDI switch");
                         next += 1.5f;
@@ -342,8 +341,26 @@ namespace Langley.Unified.Editor
                     case 11:
                     {
                         Check(!(bool)B("Brother/Machine power").GetProgramVariable("queued"), "sewing motor off");
-                        Check(T("Cable_手柄/Part0").GetComponent<Renderer>().sharedMaterial.GetVector("_Delta").magnitude < 0.001f, "flexlead return");
+                        Check(Cable(0,23).a == 0f, "gamepad return");
                         Check(T("Meter/Part10").localPosition.magnitude > 0.05f, "meter probe swing");
+                        var redBob = T("Meter/RedHangPivot").GetComponent<PositionConstraint>().GetSource(0).sourceTransform;
+                        var blackBob = T("Meter/BlackHangPivot").GetComponent<PositionConstraint>().GetSource(0).sourceTransform;
+                        Check(redBob != blackBob && redBob.GetComponent<SpringJoint>() && blackBob.GetComponent<SpringJoint>(),
+                            "separate meter pendulums");
+                        Check(Vector3.Distance(redBob.position,blackBob.position) > .025f, "probe spacing");
+                        var leads = T("Meter").GetComponents<UdonBehaviour>().First(b => b.GetProgramVariable("solver") is Material);
+                        foreach (int row in new[]{2,3})
+                        {
+                            var tip = Cable(row,23);
+                            var line = T(row == 2 ? "Meter/Part10/RedLine" : "Meter/Part20/BlackLine");
+                            var rest = (Texture2D)line.GetComponent<Renderer>().sharedMaterial.GetTexture("_Rest");
+                            Color localTip = rest.GetPixel(255,row);
+                            var mount = (Transform)leads.GetProgramVariable(row == 2 ? "probeRed" : "probeBlack");
+                            var expected = mount.TransformPoint((Vector3)leads.GetProgramVariable(row == 2 ? "redRest" : "blackRest"));
+                            Check(tip.a > .99f && Vector3.Distance(new Vector3(tip.r,tip.g,tip.b),expected)<.035f, "probe follows pen "+row);
+                            Check(Vector3.Distance(line.TransformPoint(new Vector3(localTip.r,localTip.g,localTip.b)),expected)<.0001f, "rendered lead anchored to probe "+row);
+                            Check(Cable(row,12).g < Cable(row,0).g, "gravity on meter cable "+row);
+                        }
                         var meterAnim = T("Meter").GetComponent<Animator>();
                         Check(meterAnim && (meterAnim.GetCurrentAnimatorStateInfo(1).IsName("OnHold") || meterAnim.GetCurrentAnimatorStateInfo(1).IsName("On")), "meter pure-animator power ON");
                         DoUseUp("Meter"); DoDrop("Meter");
@@ -355,11 +372,13 @@ namespace Langley.Unified.Editor
                         UdonOf("Mirror button").Interact(); // close mirror back
                         Check(rig[5].position.z > 0.48f && rig[1].position.x > 0.86f, "workstation MIDI deploy");
                         // Test MIDI key click + Pianoteq _NoteMask + HandPan F4 pitch + physical TouchSensor enabled!
-                        var triggers = (Collider[])desk.GetProgramVariable("keyTouchTriggers");
+                        var midiComp = (Component)desk.GetProgramVariable("midiModule");
+                        var midiUdon = midiComp ? midiComp.GetComponent<UdonBehaviour>() : null;
+                        var triggers = midiUdon ? (Collider[])midiUdon.GetProgramVariable("keyTouchTriggers") : null;
                         Check(triggers != null && triggers.Length == 25 && triggers[17].enabled, "midi 25 physical touch triggers enabled");
                         ClickDesk(10 + 17); // F4 (pitch == 1.0)
                         ClickDesk(10 + 12); // C4 (polyphonic second key)
-                        var voices = (AudioSource[])desk.GetProgramVariable("voices");
+                        var voices = midiUdon ? (AudioSource[])midiUdon.GetProgramVariable("voices") : null;
                         Check(voices[0].isPlaying && Mathf.Abs(voices[0].pitch - 1f) < 0.01f, "midi F4 voice pitch=1");
                         Check(voices[1].isPlaying && voices[1].pitch < 0.8f, "midi C4 polyphonic voice");
                         var nm = ((Renderer)desk.GetProgramVariable("display")).material.GetVector("_NoteMask");
@@ -394,12 +413,16 @@ namespace Langley.Unified.Editor
                         {
                             DoPickup(k); DoUseDown(k);
                         }
-                        // PhoneStand IK
+                        // PhoneStand double-parallelogram IK
                         var phoneU = UdonOf("Phone grip");
                         phoneU.OnPickup();
-                        Check(((AimConstraint)phoneU.GetProgramVariable("swivelAim")).constraintActive, "phone boom swivel active");
-                        phoneU.OnDrop();
-                        Check(!((AimConstraint)phoneU.GetProgramVariable("swivelAim")).constraintActive, "phone boom swivel inactive on drop");
+                        Check((Transform)phoneU.GetProgramVariable("lowerSpringPivot") && (Transform)phoneU.GetProgramVariable("upperSpringPivot"), "phone springs");
+                        T("Phone grip").position += new Vector3(.16f,-.08f,.08f);
+                        B("Vinsetto Headrest").OnPickup();
+                        B("Vinsetto Headrest").OnPickupUseDown();
+                        DoPickup("DeathAdder Pivot");
+                        T("DeathAdder Pivot").position += new Vector3(.02f,.17f,.15f);
+
 
                         // Marker Cap Posted + LidInk Menu
                         var coralPen = T("GN7100_Coral/Pen");
@@ -427,9 +450,44 @@ namespace Langley.Unified.Editor
                     }
                     case 15:
                     {
+                        var phoneU = UdonOf("Phone grip");
+                        foreach (string link in new[]{"lower","upper"})
+                        {
+                            var frame=(Transform)phoneU.GetProgramVariable(link+"SpringPivot");
+                            var tip=(Transform)phoneU.GetProgramVariable(link+"SpringTip");
+                            float length=(float)phoneU.GetProgramVariable(link+"SpringRestLen");
+                            Check(Vector3.Distance(frame.TransformPoint(Vector3.forward*length),tip.position)<.002f,"phone spring follows "+link);
+                        }
+                        var pElbow = (Transform)phoneU.GetProgramVariable("elbow");
+                        var pHinge = (Transform)phoneU.GetProgramVariable("headHinge");
+                        Check(Vector3.Dot(-pElbow.forward, Vector3.up) > .999f && Vector3.Dot(-pHinge.forward, Vector3.up) > .999f, "phone parallelogram upright");
+                        Check(Mathf.Abs(T("Melon/Part10").localPosition.z + .02203f)<.0001f &&
+                            Mathf.Abs(T("Melon/Part20").localPosition.x - .01482f)<.0001f &&
+                            Mathf.Abs(T("Melon/Part20").localPosition.z + .01508f)<.0001f,"melon layers stay aligned");
+                        phoneU.OnDrop();
+                        var pHead = (Transform)phoneU.GetProgramVariable("head");
+                        Check(Vector3.Distance(T("Phone grip").position, pHead.position) < .002f, "phone grip snapped to head on drop");
+                        var mouseTip = Cable(1,23);
+                        Check(mouseTip.a > .99f && mouseTip.g > .85f && Cable(1,11).g >= .73f, "mouse follows socket");
+                        CheckPlug(1,T("Anchor DeathAdder"));
+                        DoDrop("DeathAdder Pivot");
+                        var cloth = (RenderTexture)B("Vinsetto Headrest").GetProgramVariable("motion");
+                        var old = RenderTexture.active;
+                        var data = new Texture2D(81,51,TextureFormat.RGBAFloat,false,true);
+                        RenderTexture.active = cloth;
+                        data.ReadPixels(new Rect(0,0,81,51),0,0);
+                        RenderTexture.active = old;
+                        Color hem = data.GetPixel(40,49);
+                        Color seam = data.GetPixel(40,1);
+                        Debug.Log($"[LangleyUnifiedSmoke] hem {hem:F6} seam {seam:F6}");
+                        UnityEngine.Object.DestroyImmediate(data);
+                        Check(new Vector2(hem.r,hem.g).magnitude > .001f && Mathf.Abs(seam.r)+Mathf.Abs(seam.g)<.0001f,"free hem and pinned seam");
+                        B("Vinsetto Headrest").OnPickupUseUp();
+                        B("Vinsetto Headrest").OnDrop();
                         foreach (string k in new[] { "Swatch", "Crimper", "Stripper", "Scissors", "Melon" })
                         {
-                            Check(Quaternion.Angle(T(k + "/Part10").localRotation, Quaternion.identity) > 0.2f, k + " part10 motion");
+                            if (k == "Melon") Check(T(k).GetComponent<Animator>().GetCurrentAnimatorStateInfo(0).IsName("Chomp"),"melon bite active");
+                            else Check(Quaternion.Angle(T(k + "/Part10").localRotation, Quaternion.identity) > 0.2f, k + " part10 motion");
                             DoUseUp(k);
                         }
                         // Meter second press toggles OFF cleanly!
@@ -459,6 +517,8 @@ namespace Langley.Unified.Editor
                     }
                     case 17:
                     {
+                        Check(Cable(1,23).a == 0f, "mouse returns to rest");
+                        Check(T("Melon").GetComponent<Animator>().GetCurrentAnimatorStateInfo(0).IsName("Rest"),"melon release");
                         DoUseUp("Crimper");
                         next += 2.7f;
                         break;
@@ -467,16 +527,23 @@ namespace Langley.Unified.Editor
                     {
                         Check(!T("Pins/Part10").gameObject.activeSelf, "pins dropped pin");
                         Check(Quaternion.Angle(T("Crimper/Part10").localRotation, Quaternion.identity) < 0.15f, "crimper ratchet full release");
+                        var ikea = T("Ikea").GetComponent<BoxCollider>().bounds;
+                        B("SquareMag").OnPickup();
+                        PlaceForDrop("SquareMag", new Vector3(ikea.center.x, ikea.center.y, ikea.max.z - .012f));
+                        B("SquareMag").OnDrop();
+                        Check(T("SquareMag").position.z > ikea.max.z && !T("SquareMag").GetComponent<ParentConstraint>().constraintActive, "magnet released inside Ikea");
                         // Floor drop test
                         B("SquareMag").OnPickup();
-                        T("SquareMag").SetPositionAndRotation(new Vector3(1.5f, 0.28f, 2.8f), Quaternion.identity);
+                        PlaceForDrop("SquareMag", new Vector3(1.5f, 0.28f, 2.8f));
                         B("Shell").OnPickup();
-                        T("Shell").SetPositionAndRotation(new Vector3(1.04f, 0.32f, 2.47f), Quaternion.identity);
+                        PlaceForDrop("Shell", new Vector3(1.04f, 0.32f, 2.47f));
                         next = Time.time + 0.5f;
                         break;
                     }
                     case 19:
                     {
+                        Check(Vector3.Distance(T("SquareMag").position, new Vector3(1.5f, 0.28f, 2.8f)) < 0.01f
+                            && !T("SquareMag").GetComponent<ParentConstraint>().constraintActive, "square magnet free at drop point");
                         B("SquareMag").OnDrop();
                         B("Shell").OnDrop();
                         next = Time.time + 2.2f;
@@ -493,10 +560,8 @@ namespace Langley.Unified.Editor
                         }
                         var behaviours = UnityEngine.Object.FindObjectsOfType<UdonBehaviour>();
                         var uninit = behaviours.Where(b => b.enabled && !b.IsInitialized).Select(b => b.name).ToArray();
-                        var rtCnt = UnityEngine.Object.FindObjectsOfType<Langley.RoomTool>(true).Length;
-                        Debug.Log($"[LangleyUnifiedSmoke] UDON_INIT active={behaviours.Length} uninit={uninit.Length} roomTool={rtCnt} [{string.Join(",", uninit)}]");
+                        Debug.Log($"[LangleyUnifiedSmoke] UDON_INIT active={behaviours.Length} uninit={uninit.Length} [{string.Join(",", uninit)}]");
                         Check(uninit.Length == 0, "uninitialized udons: " + string.Join(",", uninit));
-                        Check(rtCnt == 0, "legacy RoomTool still present: " + rtCnt);
                         Debug.Log("[LangleyUnifiedSmoke] ALL_21_PLAY_SMOKE_TESTS_PASSED!");
                         EditorApplication.update -= Exercise;
                         EditorApplication.Exit(0);

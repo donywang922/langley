@@ -23,18 +23,18 @@
 
 [`办公椅与空调毯.blend`](房间设备/办公椅与空调毯.blend) 沿用原 Vinsetto，椅、毯各一个网格和一个材质，组合原点以气压杆下方地面为准。毯身按 IMG_8631–8637 估为 160 × 100 cm，[`空调毯_矩形毯身.blend`](房间设备/空调毯_矩形毯身.blend) 用同一张网格展平，去掉帽子、耳朵和尾巴以核对四边。生成与验证脚本在 `.work/chair_throw/`，Unity 交互见[技术计划](../技术计划.md#六办公椅与空调毯)。
 
-## 更新资产
+## 旧版房间资源导出
+
+当前项目使用[统一场景](../langley_vrc/Assets/LangleyUnified/Scenes/LangleyRoom_Unified.unity)。下方六件导出流程仅用于旧版资源维护。当前物品和共用资源的位置见 [Unity 工程说明](../langley_vrc/README.md)。
 
 1. 编辑对应 `.blend`，保持房间坐标、物体名称和材质名称。每个物体保留一个网格和一个材质槽。导出时使用物体的常规渲染网格。
-2. 从工作区根目录运行以下命令，将六个源文件导出至 `langley_vrc/Assets/Langley/Meshes/`。把 `blender` 换为本机可执行文件路径即可。`--create` 会从脚本重建初始资产并覆盖六个源文件，仅用于重建初始版本。
+2. 从工作区根目录运行以下命令，将六个源文件导出至 `langley_vrc/Assets/LangleyUnified/Shared/RoomModels/Meshes/`。把 `blender` 换为本机可执行文件路径即可。`--create` 会从脚本重建初始资产并覆盖六个源文件，仅用于重建初始版本。
 
 ```powershell
 blender --background --python-exit-code 5 --python Blender/build_room.py
 ```
 
-3. Unity 2022.3.22f1 自动重新导入 FBX、复用材质并生成光照 UV。打开 `Assets/Langley/LangleyRoom.unity`，运行 **Langley → Bake Room Lighting**。烘焙前会把单网格 FBX 的场景位置同步到 Blender 源坐标。场景内有 VRChat 出生点、碰撞体、烘焙灯和光照探针。
-4. 用 **Langley → Measure Windows Scene Bundle** 生成本地 Windows 场景包，在 Console 读取实际压缩字节数。项目预算为 20,000,000 字节。每次调整模型、灯光或资源时，用同一构建目标复测。
-5. 用 **Langley → Capture Baked Room Preview** 从出生点以相同视角截取烘焙画面，便于和实拍或上一轮对照。输出路径为 `.work/room-lighting.jpg`。
+3. 统一场景中的物品各自维护。导出旧版房间 FBX 不会自动替换统一场景里的模型。需要更新光照时使用 **Langley → Unified → Bake Day and Night Lighting**。
 
 房门和衣柜门的门洞沿用平面图。门芯斜边、门挡、合页和方形底座把手按 IMG_8346、8349、8352、8354 估算，把手中心距地约 87.5 cm。两道门套内部都有延伸到地毯下的遮光背板。单独更新这四个网格可在导出命令后加 `-- --update-doors`，会保留原物体和枢轴并导出 Room.fbx。日间 DoorFinish 复用 JoineryAtlas，另用 4×4 遮罩区分漆面与五金。烘焙后检查 `.work/entry-wall-on.jpg`、`entry-wall-off.jpg`、`closet-grips-on.jpg` 和 `threshold-on.jpg`。
 
@@ -56,7 +56,7 @@ blender --background --python-exit-code 5 --python Blender/build_room.py -- --re
 
 ## 床上被子
 
-床垫上的细格床单留在 `床.blend` 中。可抓取的灰被子由 Unity 的 [DuvetSetup](../langley_vrc/Assets/Langley/Editor/DuvetSetup.cs) 单独生成，使用一个动态网格和一个双面布料材质。平铺约 1.67 × 1.92 m，蓬松处厚约 6.8 cm，按床垫比例和折层效果估算，待实测。IMG_8185 和 IMG_8378 中的堆放位置不同，收拢时采用 IMG_8186 中靠电脑桌的一侧。灰格正面、蓝灰条纹里衬和翻边按照片近似还原。操作和验证方法见[技术计划](../技术计划.md#三床上灰色被子)。
+床垫上的细格床单留在 `床.blend` 中。可抓取的灰被子由旧版 DuvetSetup 单独生成，当前[被子资源](../langley_vrc/Assets/LangleyUnified/Items/01_Bed)与床放在一起，使用一个动态网格和一个双面布料材质。平铺约 1.67 × 1.92 m，蓬松处厚约 6.8 cm，按床垫比例和折层效果估算，待实测。IMG_8185 和 IMG_8378 中的堆放位置不同，收拢时采用 IMG_8186 中靠电脑桌的一侧。灰格正面、蓝灰条纹里衬和翻边按照片近似还原。操作和验证方法见[技术计划](../技术计划.md#三床上灰色被子)。
 
 ## 床单布料模拟
 
@@ -87,7 +87,7 @@ blender --background --python-exit-code 5 --python Blender/export_desk.py
 ```
 
 - 参考 `IMG_8185、8379、8340–8342、8385、8276、8330–8337`，与 `main.ply` 中桌面及双屏轮廓交叉核对。桌面高 0.730 m，架面高 0.829 m。从座位看左边是 ASUS VG279Q3A，右边是用户确认的 Acer SA240Y。双屏默认关闭，点击副屏可独立查看加入历史。外设位置、双屏偏角和线缆走向按照片估计。
-- 主机前方为 G7 SE 和随附线缆。耳机挂在机箱顶前角，数位板、轨迹球和 MiniLab 3 在架下，MIDI 键盘前端搭在玻璃垫后缘。[desk_parts.py](desk_parts.py) 按连通片拆分 25 键、打击垫、笔和球。各部件沿用原网格 UV 和材质，活动部件关闭静态合批。Unity 在烘焙完成时由 [WorkstationSetup](../langley_vrc/Assets/Langley/Editor/WorkstationSetup.cs) 重新绑定拾取、灯光、主屏与按键事件。操作与测试见[技术计划](../技术计划.md#二电脑桌工作区)。
+- 主机前方为 G7 SE 和随附线缆。耳机挂在机箱顶前角，数位板、轨迹球和 MiniLab 3 在架下，MIDI 键盘前端搭在玻璃垫后缘。[desk_parts.py](desk_parts.py) 按连通片拆分 25 键、打击垫、笔和球。各部件沿用原网格 UV 和材质，活动部件关闭静态合批。当前交互入口见[桌面外设](../langley_vrc/Assets/LangleyUnified/Items/15_Desk_Peripherals/Scripts)。操作与测试见[技术计划](../技术计划.md#二电脑桌工作区)。
 - 房门边的顶灯开关触发本地切换，默认开灯。关灯以 `IMG_8191–8196` 为参考，手柄灯和反光按用户确认的近白色校正。主机后方的微弱暖色光源位置、亮度为估计。窗外夜景保留，夜间用独立烘焙的漫反射贴图及小物件探针采样值。玩家仍使用开灯时的全局探针。电脑桌另设 134 个光照探针和 128 像素盒投影反射探针。可移动外设夜间按当前位置和法线读取独立烘焙的六向辐照度体积。
 - [desk_shadows.py](desk_shadows.py) 从 7 个设备底部向上发射半球采样射线和朝向顶灯的射线，将两组遮挡结果写入 DeskVisibility.png 的红、绿通道。按实际外形生成的接触阴影跟随设备支点，抬起后淡出。主屏光照、灯具和窗面高光均为近似。设备移动时不会重算全屋光照。
 - 键盘背光参考 IMG_8275 和 8276。HuntsmanLED.png 红通道记录字符覆盖率，绿通道保留常亮白色指示灯。音量旋钮光圈由独立 UV 区域标识。

@@ -17,7 +17,8 @@ sys.path.insert(0, str(SOURCE))
 from room_textures import apply_reference_textures, generate
 from bed_cloth import SIMULATION, simulate_sheet
 
-ASSETS = SOURCE.parent / 'langley_vrc' / 'Assets' / 'Langley'
+UNITY_PROJECT = SOURCE.parent / 'langley_vrc'
+ASSETS = UNITY_PROJECT / 'Assets' / 'LangleyUnified' / 'Shared' / 'RoomModels'
 TEXTURES = ASSETS / 'Textures'
 MESHES = ASSETS / 'Meshes'
 WIDTH, LENGTH, HEIGHT = 3.14, 3.64, 2.48
@@ -901,7 +902,7 @@ def refresh_textures():
 def export_all(files=FILES):
     MESHES.mkdir(parents=True, exist_ok=True)
     triangles = 0
-    with TemporaryDirectory(prefix='langley-fbx-', dir=ASSETS.parent.parent) as stage:
+    with TemporaryDirectory(prefix='langley-fbx-', dir=UNITY_PROJECT) as stage:
         stage = Path(stage)
         for name,group in files.items():
             bpy.ops.wm.open_mainfile(filepath=str(SOURCE / (name + '.blend')))

@@ -36,7 +36,7 @@ for name, start, end, budget in [
     obj.select_set(True)
     obj.modifiers.new('Room LOD', 'DECIMATE').ratio = min(1, budget/len(mesh.loop_triangles))
 
-bpy.ops.export_scene.fbx(filepath=str(root/'langley_vrc/Assets/Langley/Meshes/PhoneStand.fbx'),
+bpy.ops.export_scene.fbx(filepath=str(root/'langley_vrc/Assets/LangleyUnified/Shared/RoomModels/Meshes/PhoneStand.fbx'),
     use_selection=True, object_types={'MESH'}, bake_anim=False, use_mesh_modifiers=True,
     axis_forward='-Z', axis_up='Y', bake_space_transform=True,
     apply_unit_scale=True, use_triangles=True, path_mode='STRIP')

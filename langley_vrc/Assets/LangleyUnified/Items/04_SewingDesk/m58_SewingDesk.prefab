@@ -62,7 +62,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8008451127703704358}
-  m_Layer: 0
+  m_Layer: 17
   m_Name: m58_SewingDesk
   m_TagString: Untagged
   m_Icon: {fileID: 0}

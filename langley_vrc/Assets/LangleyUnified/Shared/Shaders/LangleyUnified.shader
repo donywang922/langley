@@ -2,6 +2,8 @@ Shader "Langley/Unified"
 {
     Properties
     {
+        [ToggleUI] _ReceiveMoving ("Receive contact AO", Float) = 0
+        [HideInInspector] _WheelStep ("Swatch detent", Float) = 0
         [Header(BaseColor Map or Vertex Color Fallback)]
         [Toggle(_USE_BASEMAP)] _UseBaseMap ("Use BaseColor Map", Float) = 0
         [MainTexture] _BaseMap ("BaseColor (RGB)", 2D) = "white" {}
@@ -59,6 +61,42 @@ Shader "Langley/Unified"
         #include "Lighting.cginc"
         #include "UnityPBSLighting.cginc"
         #include "AutoLight.cginc"
+        #include "LangleyPointShadow.cginc"
+
+        half _ReceiveMoving;
+        UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
+        // Tight screen-space crevice contact AO applied ONLY to indirect/baked bounce
+        // in ForwardBase (never ForwardAdd), grounding thin flat tools (ruler, scissors,
+        // tweezers, cables) against the baked area light while letting real point-light
+        // shadows handle directional casting cleanly.
+        half ContactAOSample(float4 projected)
+        {
+            float2 uv = projected.xy / projected.w;
+            float z = SAMPLE_DEPTH_TEXTURE_LOD(_CameraDepthTexture, float4(uv, 0, 0));
+            float h = projected.w - LinearEyeDepth(z);
+            return smoothstep(0.0006, 0.0028, h) * (1.0 - smoothstep(0.008, 0.032, h))
+                 * saturate(120.0 * min(min(uv.x, uv.y), min(1.0 - uv.x, 1.0 - uv.y)));
+        }
+        half ContactAO(float3 world, half3 normal)
+        {
+            float3 eye = UnityWorldSpaceViewDir(world);
+            half weight = smoothstep(0.84, 0.995, normal.y) * (1.0 - smoothstep(1.8, 3.2, dot(eye, eye)));
+            half visibility = 1.0;
+            float4 p = UnityWorldToClipPos(world);
+            [branch] if (_ReceiveMoving >= 0.5 && weight > 0.0 && unity_OrthoParams.w <= 0.5 && p.w >= 0.025)
+            {
+                float4 dx = mul(UNITY_MATRIX_VP, float4(0.0026, 0, 0, 0));
+                float4 dz = mul(UNITY_MATRIX_VP, float4(0, 0, 0.0026, 0));
+                half inner = ContactAOSample(ComputeScreenPos(p + dx)) + ContactAOSample(ComputeScreenPos(p - dx))
+                           + ContactAOSample(ComputeScreenPos(p + dz)) + ContactAOSample(ComputeScreenPos(p - dz));
+                float4 a = (dx + dz) * 1.7;
+                float4 b = (dx - dz) * 1.7;
+                half outer = ContactAOSample(ComputeScreenPos(p + a)) + ContactAOSample(ComputeScreenPos(p - a))
+                           + ContactAOSample(ComputeScreenPos(p + b)) + ContactAOSample(ComputeScreenPos(p - b));
+                visibility = 1.0 - weight * min(0.38, inner * 0.14 + outer * 0.048);
+            }
+            return visibility;
+        }
 
         sampler2D _BaseMap;
         float4 _BaseMap_ST;
@@ -102,6 +140,10 @@ Shader "Langley/Unified"
             float4 color     : COLOR;
             UNITY_VERTEX_INPUT_INSTANCE_ID
         };
+
+        #if defined(_SWATCH_CAM)
+            #include "../../Items/34_Swatch_Wheel/Art/SwatchCam.cginc"
+        #endif
 
         float3 ObjectPerturbToWorld(float3 perturbObj)
         {
@@ -244,6 +286,7 @@ Shader "Langley/Unified"
             CGPROGRAM
             #pragma target 3.5
             #pragma vertex vertBase
+            #pragma shader_feature_local_vertex _SWATCH_CAM
             #pragma fragment fragBase
             #pragma multi_compile_fwdbase
             #pragma multi_compile_instancing
@@ -279,6 +322,9 @@ Shader "Langley/Unified"
             v2fBase vertBase(appdata_unified v)
             {
                 v2fBase o;
+                #if defined(_SWATCH_CAM)
+                    SwatchPose(v);
+                #endif
                 UNITY_SETUP_INSTANCE_ID(v);
                 UNITY_TRANSFER_INSTANCE_ID(v, o);
                 UNITY_INITIALIZE_OUTPUT(v2fBase, o);
@@ -363,7 +409,23 @@ Shader "Langley/Unified"
                 glossEnv.roughness = 1.0 - smoothness;
                 glossEnv.reflUVW = reflect(-viewDir, normalWS);
 
-                UnityGI gi = UnityGlobalIllumination(giInput, ao, normalWS, glossEnv);
+                UnityGI gi = UnityGlobalIllumination(giInput, 1.0, normalWS, glossEnv);
+                // Separate diffuse vs specular AO and lift metallic environment reflections
+                // without adding cool sky/probe sheen to matte black plastics (metallic = 0)
+                gi.indirect.diffuse *= ao;
+                half specAO = lerp(1.0, ao, 0.45);
+                half3 specRefl = gi.indirect.specular * specAO;
+                half specLuma = dot(specRefl, half3(0.2126, 0.7152, 0.0722));
+                gi.indirect.specular = lerp(specRefl, lerp(specLuma.xxx, specRefl, 0.65) * 1.65, metallic);
+                #if !defined(LIGHTMAP_ON)
+                    // Compensate ~30% dimmer LightProbes at desk surfaces relative to baked desk lightmaps
+                    gi.indirect.diffuse *= 1.28;
+                #endif
+
+                // Subtle crevice contact AO on indirect/baked bounce only (never touches ForwardAdd)
+                half contactAO = ContactAO(i.wPos, normalize(i.wNorm));
+                gi.indirect.diffuse *= contactAO;
+                gi.indirect.specular *= lerp(1.0, contactAO, 0.5);
 
                 // Night lighting support for LangleyRoom light switch
                 half nightT = saturate(_UdonLangleyNight);
@@ -420,6 +482,7 @@ Shader "Langley/Unified"
             CGPROGRAM
             #pragma target 3.5
             #pragma vertex vertAdd
+            #pragma shader_feature_local_vertex _SWATCH_CAM
             #pragma fragment fragAdd
             #pragma multi_compile_fwdadd_fullshadows
             #pragma multi_compile_instancing
@@ -451,6 +514,9 @@ Shader "Langley/Unified"
             v2fAdd vertAdd(appdata_unified v)
             {
                 v2fAdd o;
+                #if defined(_SWATCH_CAM)
+                    SwatchPose(v);
+                #endif
                 UNITY_SETUP_INSTANCE_ID(v);
                 UNITY_TRANSFER_INSTANCE_ID(v, o);
                 UNITY_INITIALIZE_OUTPUT(v2fAdd, o);
@@ -490,7 +556,7 @@ Shader "Langley/Unified"
                 half3 diffColor = DiffuseAndSpecularFromMetallic(albedo, metallic, specColor, oneMinusReflectivity);
                 half3 viewDir = normalize(UnityWorldSpaceViewDir(i.wPos));
 
-                UNITY_LIGHT_ATTENUATION(atten, i, i.wPos);
+                LANGLEY_LIGHT_ATTENUATION(atten, i, i.wPos, normalize(i.wNorm));
                 UnityLight light;
                 light.color = _LightColor0.rgb * atten;
                 light.dir = normalize(UnityWorldSpaceLightDir(i.wPos));
@@ -521,6 +587,7 @@ Shader "Langley/Unified"
             CGPROGRAM
             #pragma target 3.5
             #pragma vertex vertShadow
+            #pragma shader_feature_local_vertex _SWATCH_CAM
             #pragma fragment fragShadow
             #pragma multi_compile_shadowcaster
             #pragma multi_compile_instancing
@@ -534,14 +601,17 @@ Shader "Langley/Unified"
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
-            v2fShadow vertShadow(appdata_base v)
+            v2fShadow vertShadow(appdata_unified v)
             {
                 v2fShadow o;
+                #if defined(_SWATCH_CAM)
+                    SwatchPose(v);
+                #endif
                 UNITY_SETUP_INSTANCE_ID(v);
                 UNITY_TRANSFER_INSTANCE_ID(v, o);
                 UNITY_INITIALIZE_OUTPUT(v2fShadow, o);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-                o.uv0 = TRANSFORM_TEX(v.texcoord, _BaseMap);
+                o.uv0 = TRANSFORM_TEX(v.uv0, _BaseMap);
                 TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
                 return o;
             }
