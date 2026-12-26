@@ -33,8 +33,8 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Dark: 1
-    - _Lift: 0
+    - _Dark: 0
+    - _Lift: 0.4269644
     m_Colors:
     - _NightST: {r: 0.5946497, g: 0.5946497, b: -0.014465534, a: -0.014465534}
   m_BuildTextureStacks: []
