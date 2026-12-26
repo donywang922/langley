@@ -66,3 +66,59 @@
 - 收到补充照片后直接对照修正。
 - 尽量自主完成，不反复询问确认。
 - 简洁说明修改内容，直接展示渲染结果。
+
+## Blender 成品清理/减面工作流（`blender_clear`，用户校正版）
+
+本节约束对已有 `.blend` 做“纯色改顶点色、图集缩小、统一顶点数据、删不可见面、减面”的交付清理。开始前先读 `blender_clear/readme.md`（尤其最上方 25 行原始约定）和本节；**用户的最新纠正优先于脚本、历史报告和旧 readme 的实测段**。
+
+### 0. 当前状态警告（2026-12-24 第二批）
+
+- `blender_clear` 根目录上一轮新增的 59 件、`.work/blender_clear/remaining/` 的成品/预览/审计，以及 readme 第 222 行起由上一位 agent 自己追加的“第二批交付”，**已被用户指出不合格，不是可仿照的通过样板**。问题包括：把简化自建原生输入上的 SDK Optimize 探针产物当成 Studio 正常导入的 `Optimize-AutoLow` 成品、大面积减坏、擅改现役材质/丢地图集细节、把 `Surface.B` 整件拍成 1，以及未按本工作流逐件报数确认。原稿未被修改。后续先向用户确认如何撤回/重做，不要把这些旧结果当已确认输入或复用其候选网格/删面索引。
+- readme 中我们追加的长篇自证不等于验收；只有用户确认过的规则和原件事实可信。修改 readme 前先备份，不要把它当工作汇报靶场。
+
+### 1. 范围、来源与只读原件
+
+- 只处理用户点名清单/目录内的原始 `.blend`。`Unity场景模型清单.md` 是模型条目参考；`blender_clear/Unity场景清单/` 是另一份错误口径，不采用。总装、历史留档、布料模拟/展平参考稿、导出给 Unity 的 FBX/Assembly/prefab 都不是单件原始稿；范围不明先问。
+- **所有几何、UV、顶点色、材质、贴图必须从 `Blender/` 原始单件 `.blend` 取**。不得用 Unity 导出的 FBX/Assembly 网格或由导入器重新编码后的贴图作处理输入；用户提供的 GLB/截图只能做只读对照基准，不能当生产数据源。
+- 原始文件只读：开工先算全部相关原件、已交付根目录成品的 SHA-256/字节基线，结束复核。新成品写 `blender_clear/<约定名称>.blend`；脚本、提取图、候选稿、备份、日志全放 `.work/` 对应目录。用户说根目录已有成品跳过才跳，不把坏候选留在交付根。
+- 先读用户当前清单与实物/来源索引；不确定的条目、没有原始单件稿的线缆/程序模型等列出来问，不补造。
+
+### 2. 一次一个模型：先盘点报数，等反馈再动
+
+- `blender_clear/readme.md` 顶部原始约定：**每次处理一个 blend**；处理前先汇报该原件当前面数、贴图大小，随后根据用户反馈处理。除非用户明确授权批量，不得像上一轮那样一次跑 59 件到交付根后才汇报。
+- 只读盘点至少包括：文件 SHA/字节；对象名/类型/父子/变换/修改器/可见性；每网格 v/e/p/loops/tris、材质槽、UV/顶点色/形态键；原材质节点实际接线与 Principled 非默认项；每张打包图的分辨率、色域、打包字节/格式、用途（albedo/normal/roughness/metal/emission/mask，不能凭名字猜）。
+- 把原件复制到工作目录或只在候选副本上操作；未获确认不覆盖原件/既有成品。每个决定（阈值、图集、保留例外、B 遮罩）留可追溯记录；先展示该件盘点和计划，收到用户反馈后只处理这一件；完成并确认后再下一件。
+
+### 3. 顶点数据与材质协议
+
+- 普通成品每对象保持独立网格；每个最终网格有 `Color`、`Surface` 两个 CORNER/FLOAT_COLOR 属性，`Color` 为 active/render color。`Color.RGB` 是线性基础色，AO 只写 `Color.A`，**不乘进基础色**。`Surface.R`=粗糙度，`G`=金属度；`B`=未来细节贴图遮罩；`A`=当前自发光遮罩。
+- **`Surface.B` 只作未来细节贴图数据**：只允许 0/1、同一多边形所有 loop 一致，**当前永不接 Factor/Mix/Roughness 等任何材质输入**。设 1 的只能是**确实有/未来需要细纹细节的局部表面**；不得按资产类型给整件椅子、整只袋子、整个手办全涂 1，也不能没有依据地把硬塑料、五金、滚轮一起设 1。不确定哪些局部设 1 时先问用户或保持 0 并记录待确认。上一轮 `B1_ALL` 按文件整件设 1 的做法已作废。
+- **`Surface.A` 只是 0/1 当前自发光遮罩，不是发光强度**。发光色与强度由材质常量或真实 emission 贴图保存，不能把 A 接到 Emission Strength。`Surface.B/A` 都不应从表面数据的 Blue/Alpha 输出直接接线。
+- 用户要求“纯色全改顶点色”指真正常量/平色的表面走 `Attribute(Color).Color → Principled.Base Color`，不要为它们留纯色 albedo 图；但印刷字、Logo、图案、连续渐变、图样、法线、粗糙度、金属度、自发光等真实现役贴图必须保留其作用。不得用一条自动阈值把所有微妙渐变/深色面硬改成平顶点色，也不得简单整体降采样后宣称“图集拆小”。保留复杂图时应按实际使用的细节区域裁小/重采样，不能把图案/小字/材质响应删掉。自动分类只能生成候选与清单，关键分流要逐件看原图/渲染并经用户反馈。
+- **不得为了把材质改造成统一 Color/Surface 就删原稿仍生效的 normal/bump/roughness/metallic/emission 等贴图或程序节点**。重建 Principled 只能保留原语义；先记录全部 Principled 非默认值（例如 Specular IOR Level、IOR、Alpha、Coat、Sheen、Transmission、Emission 强度/色）。透明/光学/程序材质、多层 PBR 等若不能用统一链等价表达，应停下问用户或保留原节点并明确标注未标准化，不能靠改名 `_LegacySurface` 后自称完成。上一轮近似采样后删图造成外观/细节退化，不能仿效。
+- 贴图必须打包，路径为相对 `//`；清孤儿前确认旧图是否仍被现役节点使用。AO 按**每个最终网格自身 BVH 隔离**算（64 条余弦加权半球射线，半径 .5m，bias .0008m），只当数据；AO 数值低不证明可见性问题。
+
+### 4. 减面：InstaLOD Studio 的 Optimize-AutoLow（SDK 已实测）
+
+- **实际入口/含义**：InstaLOD Studio `New Profile → Optimize → Optimize-AutoLow`；用户 2026-12-24 截图说明它使用 “InstaLOD's new Automatic Quality mode set to Low”。本机只读模板 `C:\Program Files\InstaLOD Studio\Templates\Optimize-AutoLow.json` 是完整参数依据；UI 还显示 `Vertex Welding Distance = Off`、`T-Junction Healing Distance = Off`、Normal Healing Mode Default。
+- **SDK 设置已实测（2026-12-24 `.work/blender_clear/remaining/sdk_autolow_verification/results.json`）**：fresh `instaLOD.OptimizeSettings()` 默认 `AutomaticQuality=Off, AlgorithmStrategy=Smart_v2, Boundary/Texture/Shading/Silhouette/SkinningImportance=Normal, Deterministic=False, PercentTriangles=1.0, HardAngleThreshold=70, NormalHealingMode=Default, WeightedNormals=True`，已与官方模板相同；**只设 `s.AutomaticQuality = instaLOD.MeshFeatureImportance.Low` 即可**。原头显三角输入 28,930 上，只设 AutomaticQuality 得 9,222 tri / 4,853 点；按官方模板显式设全部字段也是 9,222 / 4,853；多加 `Deterministic=True` 只变为 9,242 / 4,870。不要再声称“必须手填整张模板才叫 AutoLow”，也不要再把手选参数与自动质量的差异当成主因。
+- **但 SDK 设置对了不等于可直接套用或成品保真。** 用户实际从 Studio 导入完整模型跑出的参照 GLB 是 **28,930→15,592 tri**（GLB 25,909 POSITION、带 NORMAL/TANGENT/TEXCOORD_0、保留 BaseColor1024²/Roughness512²）；我们只喂坐标+三角+粗略 UV 的原生探针是 9,222 tri，说明**手工组装的原生网格缺少 Studio 正常导入时带的完整分片属性/材质/法线上下文，不能冒充 Studio 的正常 AutoLow 结果**。若要程序化跑，必须先用实际导入路径/完整网格属性复现同件 Studio 的三角数和外形；在复现前只把探针当参数实验，不批量产出。
+- **减面阈值必须由用户对当前任务明确给出**（上一轮曾临时说单网格过9000尝试一次）；阈值不是永久通用值。不能自行把“面数太多”解释成任意数字或把“接受结果数量高于9000”当作接受质量损失。
+- AutoLow 前先做单件试验：同一件原件与原材质，用同一相机/灯/曝光/分辨率渲染减面前后，不仅看低分辨率缩略图，还要看轮廓、倒角、薄边、缝线、法线/高光、印刷文字；必要时看线框/更高分辨率局部。任何轮廓阶梯化、凹槽消失、法线承影损坏、材质丢失都判坏，不能交付。某一预设档损坏该资产时记录并询问是否换策略或不减，不批量硬套。
+- 用户未明确说“减面”时不得自行优化；删除不可见面和减面是两件事，报告分清。不得把自建 decimator/merge 的结果当 InstaLOD。
+
+### 5. 不可见面：InstaLOD 原生 Occlusion，逐网格独立
+
+- 现行定义：只把该模型自身当遮挡体，从所有方向都看不到的面才算不可见；不考虑房间墙/桌/其他物体的摆放遮挡，背面、底面、贴墙侧都要保留，除非用户另定。
+- **同一 `.blend` 多个网格代表将来独立动画部件**。每个网格单独作为遮挡域，绝不合并、绝不以别的部件遮挡它；保持原对象名、原点/变换/父子、独立网格数据。InstaLOD 输入只含当前网格自己的世界坐标几何。
+- 原生设置参考：`IInstaLOD OcclusionCullOperation`，`Mode=AutomaticInterior, DataUsage=RemoveGeometry, CullingStrategy=Face, AdjacencyDepth=0, Deterministic=True, Resolution=1024`；每个最终网格一个 job，记录原始输出。不要把 SDK 的 occluded triangle 数直接当删面数：按顶点坐标精确匹配输出三角，只有原多边形全部 loop triangles 都被遮才删整面，部分遮整面保留，不重拓扑。布料/薄片若报告大删先保守检查。
+- **只能对已确认的最终拓扑做 Occlusion**；若先做未经确认的减面，再把基于坏拓扑的删面索引套回原件会错位。上一轮 AutoLow 不合格连带基于它算出的渲染/删面必须作废重来。
+- 漏洞可能是材质/法线/UV 问题而非删面（上一轮史莱姆盒看似“删面出洞”，实为 AutoLow UV 缝错采与硬切顶点色造成）。用最小对照（纯灰材质、无贴图、原始材质、未裁对照）隔离原因，别盲回滚或盲交付。
+- 只删零面积 `area < 1e-14 m²` 的数值退化面可作安全清理并记录；不要擅自平面合并/布尔/修复法线改变形状。删整面后 opening boundary 是预期，但 wire=0、zero-area=0、非微 sliver 的 inconsistent=0；检测到真实反向/不连续环向，只在有实测依据时按壳修正并给前后计数，微 sliver 如实列 warning 与面积，不称“全部通过”。
+
+### 6. 验证、渲染与交付纪律
+
+- 每一步脚本可重复，结果写 `.work` 报告；用独立新 Blender 进程只读重开最终文件，验磁盘 SHA/字节、原件与旧成品未改、对象/网格数、Color/Surface 域类型/范围、B/A 每面一致、材质实际接线无非法 B/A 输入、图片 packed字节/内容哈希/相对路径/色域/尺寸、originals/zeros/orphans/libraries、逐网格重算 AO 误差、拓扑。
+- **技术自审 PASS ≠ 用户接受。** 报告只陈述测得事实，不用“全部完成/已通过”掩盖未确认或已知降质；审计指标是自己写的也必须服从 readme/用户目标。低分辨率只够查明显洞口，不足以声称保真。
+- 交付前须亲看最终 SHA 对应的高质量原/终对照；保存最终预览命名/路径，别让旧预览冒充当次 SHA。在最终回复简洁报范围、前后实测、保留例外、残余风险；用户追问时直接承认错误与不确定，不改口推给工具或文档。
+- 用户否定某个预设/结果时，全部受影响件标为不合格/rejected，撤回交付路径并恢复 readme 等被改文件到备份，再按“一次一件、先报数、等确认”重来。当前未获用户重新验收前，不要在 AGENTS/readme 把上一轮写成成功案例。

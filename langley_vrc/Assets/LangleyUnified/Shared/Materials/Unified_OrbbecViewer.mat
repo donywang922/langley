@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Unified_OrbbecViewer
+  m_Shader: {fileID: 4800000, guid: 80ac2e08f0946234c9b845d3c7db05c0, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _IrDots:
+        m_Texture: {fileID: 2800000, guid: 44ba50e5a9028ec4586cf31900658069, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Live:
+        m_Texture: {fileID: 8400000, guid: 3401fc7c384f6224f8ab63849c16ad7c, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LiveDepth:
+        m_Texture: {fileID: 8400000, guid: c052a071d7d9e8c43baf65386f5634a1, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Panel:
+        m_Texture: {fileID: 2800000, guid: e29dca7e459da2446b974ab3d77628d7, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _On: 0
+    m_Colors:
+    - _CamClip: {r: 0.08, g: 6.5, b: 3.4, a: 1.18}
+    - _ImuAccel: {r: 0, g: -9.81, b: 0, a: 25.63}
+    - _ImuGyro: {r: 0.012, g: -0.008, b: 0.005, a: 1}
+  m_BuildTextureStacks: []

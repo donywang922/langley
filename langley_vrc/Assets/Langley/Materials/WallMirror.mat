@@ -37,8 +37,8 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Radius: 5
+    - _Radius: 3.7692633
     - _Sweep: 1
     m_Colors:
-    - _Origin: {r: 0, g: 0, b: 1, a: 0}
+    - _Origin: {r: 0.3601997, g: 0.88, b: -1, a: 0}
   m_BuildTextureStacks: []
